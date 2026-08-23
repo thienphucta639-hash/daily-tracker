@@ -246,7 +246,7 @@ export function ThemedCountdown({ theme, name, daysLeft, date }: { theme: string
     <div className={`rounded-xl p-2.5 text-white relative overflow-hidden ${isXmas ? "xmas-card" : isTet ? "tet-card" : isThemed ? t.bg : ""}`}>
       {isXmas && [...Array(15)].map((_, i) => <div key={i} className="snow" style={{ width: `${2+(i%3)}px`, height: `${2+(i%3)}px`, left: `${(i*6.8)%100}%`, top: `-10px`, animation: `snow${(i%4)+1} ${1.5+(i%3)*.5}s linear ${i*.15}s infinite` }} />)}
       <div className="relative z-10 text-center">
-        <div className="text-[12px] font-bold mb-0.5" style={{ textShadow: `0 0 8px ${t.accent}80` }}>{t.emoji} {t.label}</div>
+        <div className="text-[12px] font-bold mb-0.5" style={{ textShadow: `0 0 8px ${t.accent}80` }}>{name || t.label}</div>
         {tl.done ? <div className="text-base font-black text-yellow-200">HOM NAY!</div> : (
           <div className="flex justify-center items-baseline gap-0.5">
             <span className="text-lg font-black leading-none" style={{ textShadow: `0 0 10px ${t.accent}60` }}>{tl.d}</span><span className="text-[7px] opacity-60">ng</span>
@@ -284,8 +284,9 @@ function GiftSection({ holidayKey, onChanged }: { holidayKey: string; onChanged:
 export function HolidaysManager({ onChanged }: { onChanged: () => void }) {
   void onChanged;
   const [name, setName] = useState(""); const [date, setDate] = useState(""); const [note, setNote] = useState(""); const [evEmoji, setEvEmoji] = useState(""); const [evColor, setEvColor] = useState("#6366f1");
+  const [, hVersion] = useState(0);
+  const hReload = () => { hVersion(v => v + 1); onChanged(); };
   const custom = S.getCustomEvents();
-  void onChanged;
   const holidays = getCurrentAndNextMonthHolidays();
   const curMonth = holidays[0]?.monthLabel || "";
   const nextMonth = holidays.find(h => h.monthLabel !== curMonth)?.monthLabel || "";
@@ -322,19 +323,27 @@ export function HolidaysManager({ onChanged }: { onChanged: () => void }) {
     })}
     {/* Custom events — sorted by daysLeft, with pin */}
     <div className="text-[8px] font-bold text-mute uppercase pt-1">Sự kiện cá nhân</div>
-    <div className="flex gap-1.5">
-      <input value={name} onChange={e => setName(e.target.value)} placeholder="Tên sự kiện (sn ban, hen...)" className={input} />
-      <input type="date" value={date} onChange={e => setDate(e.target.value)} className={`${input} shrink-0 w-24`} />
-      <input value={evColor} onChange={e => setEvColor(e.target.value)} type="color" className="w-9 h-9 shrink-0 rounded-lg bg-bg2 border border-line" title="Chon mau" />
-      <button onClick={() => { if (!name.trim() || !date) return; S.addCustomEvent({ name: name.trim(), date, note: note.trim() || null }); setName(""); setDate(""); setNote(""); onChanged(); }} className="px-3 min-h-[40px] bg-ink text-bg rounded-lg text-[10px] font-bold shrink-0">+</button>
+    <div className="space-y-1.5">
+      <input value={name} onChange={e => setName(e.target.value)} placeholder="Tên sự kiện (VD: sn ban, hen...)" className={`${input} w-full`} />
+      <div className="flex gap-1.5">
+        <input type="date" value={date} onChange={e => setDate(e.target.value)} className={`${input} flex-1`} />
+        <input value={evColor} onChange={e => setEvColor(e.target.value)} type="color" className="w-10 h-10 shrink-0 rounded-lg border border-line cursor-pointer" title="Chon mau" />
+        <button onClick={() => {
+          if (!name.trim() || !date) return;
+          const fullNote = [note.trim(), evEmoji.trim() || "🎉"].join("|");
+          S.addCustomEvent({ name: name.trim(), date, note: fullNote });
+          setName(""); setDate(""); setNote(""); setEvEmoji(""); hReload();
+        }} className="px-4 min-h-[40px] bg-ink text-bg rounded-lg text-[10px] font-bold shrink-0">Them</button>
+      </div>
+      {name && <div className="flex gap-1.5"><input value={evEmoji} onChange={e => setEvEmoji(e.target.value)} placeholder="Icon (VD: 🎂)" maxLength={2} className={`${input} w-20 shrink-0`} /><input value={note} onChange={e => setNote(e.target.value)} placeholder="Ghi chu" className={`${input} flex-1`} /></div>}
     </div>
-    {name && <div className="flex gap-1.5"><input value={evEmoji} onChange={e => setEvEmoji(e.target.value)} placeholder="icon (🎂, 🎁...)" maxLength={2} className={`${input} w-20 shrink-0`} /><input value={note} onChange={e => setNote(e.target.value)} placeholder="Ghi chú" className={input} /></div>}
-    {[...custom].sort((a, b) => daysUntil(a.date) - daysUntil(b.date)).filter(e => daysUntil(e.date) >= 0).map(ev => {
+    {[...custom].sort((a, b) => daysUntil(a.date) - daysUntil(b.date)).map(ev => {
       const dl = daysUntil(ev.date); const isPinned = pinned.includes(`ev_${ev.id}`);
-      return <div key={ev.id} className={`flex gap-1.5 items-center rounded-lg border px-2 py-1.5 ${dl === 0 ? "border-gold/40 bg-gold/5" : dl <= 3 ? "border-blue/30" : "border-line bg-bg2"}`}>
-        <div className="flex-1 flex items-center gap-1.5"><span className="text-[12px]">{ev.note?.split("|")[1] || "🎉"}</span><div><div className="text-[10px] font-bold">{ev.name}</div><div className={`text-[9px] ${dl === 0 ? "text-gold font-bold" : dl <= 3 ? "text-blue" : "text-mute"}`}>{dl === 0 ? "HOM NAY!" : dl === 1 ? "NGAY MAI" : `con ${dl} ngay`} · {fmtDateDisp(ev.date)}</div></div></div>
-        <button onClick={() => { S.toggleFestiveMain(`ev_${ev.id}`); onChanged(); }} className={`shrink-0 w-6 h-6 rounded text-[9px] font-bold ${isPinned ? "bg-green/15 text-green" : "text-mute"}`}>{isPinned ? "✓" : "📌"}</button>
-        <button onClick={() => { S.deleteCustomEvent(ev.id); onChanged(); }} className="w-6 h-6 text-mute hover:text-red">✕</button>
+      const past = dl < 0;
+      return <div key={ev.id} className={`flex gap-1.5 items-center rounded-lg border px-2 py-1.5 ${dl === 0 ? "border-gold/40 bg-gold/5" : dl <= 3 && !past ? "border-blue/30" : past ? "border-line bg-bg2 opacity-50" : "border-line bg-bg2"}`}>
+        <div className="flex-1 flex items-center gap-1.5"><span className="text-[12px]">{ev.note?.split("|")[1] || "🎉"}</span><div><div className="text-[10px] font-bold">{ev.name}</div><div className={`text-[9px] ${dl === 0 ? "text-gold font-bold" : past ? "text-mute" : dl <= 3 ? "text-blue" : "text-mute"}`}>{dl === 0 ? "HOM NAY!" : past ? `da qua ${Math.abs(dl)} ngay` : dl === 1 ? "NGAY MAI" : `con ${dl} ngay`} · {fmtDateDisp(ev.date)}</div></div></div>
+        <button onClick={() => { S.toggleFestiveMain(`ev_${ev.id}`); hReload(); }} className={`shrink-0 w-6 h-6 rounded text-[9px] font-bold ${isPinned ? "bg-green/15 text-green" : "text-mute"}`}>{isPinned ? "✓" : "📌"}</button>
+        <button onClick={() => { S.deleteCustomEvent(ev.id); hReload(); }} className="w-6 h-6 text-mute hover:text-red">✕</button>
       </div>;
     })}
     {/* Regular VN holidays by month */}

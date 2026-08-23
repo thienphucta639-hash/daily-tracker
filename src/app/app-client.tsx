@@ -437,6 +437,15 @@ export default function App() {
             {festiveMain.length > 0 && (
               <div className={`grid ${festiveMain.length === 1 ? "grid-cols-1" : "grid-cols-2 sm:grid-cols-3"} gap-1.5`}>
                 {festiveMain.map(key => {
+                  if (key.startsWith("ev_")) {
+                    const ev = S.getCustomEvents().find(e => `ev_${e.id}` === key);
+                    if (!ev) return null;
+                    const dl = daysUntil(ev.date); const emoji = ev.note?.split("|")[1] || "🎉";
+                    return <div key={key} className="relative">
+                      <ThemedCountdown theme="love" name={ev.name} daysLeft={dl} date={ev.date} />
+                      <button onClick={() => { S.toggleFestiveMain(key); reload(); }} title="Bo khoi track chinh" className="absolute top-1 right-1 w-5 h-5 bg-black/40 hover:bg-red text-white rounded-full flex items-center justify-center text-[9px] z-20">✕</button>
+                    </div>;
+                  }
                   const sh = SPECIAL_HOLIDAYS.find(s => s.key === key);
                   const info = getSpecialHolidayDate(key);
                   if (!info || !sh) return null;
@@ -1026,16 +1035,17 @@ function Wrap({ children, title, onClose }: { children: ReactNode; title: string
   return (
     <div
       ref={overlayRef}
-      className="fixed inset-0 bg-bg/80 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center"
+      className="fixed inset-0 bg-bg/80 backdrop-blur-sm z-50 flex items-center justify-center"
       onClick={onClose}
+      style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, display: "flex", alignItems: "center" }}
     >
       <div
         ref={boxRef}
         onClick={e => e.stopPropagation()}
-        className="bg-card w-full sm:max-w-md sm:rounded-xl rounded-t-xl p-3.5 a-rise border border-line flex flex-col"
-        style={{ maxHeight: "85dvh" }}
+        className="bg-card w-full sm:max-w-md rounded-xl p-4 border border-line flex flex-col mx-4"
+        style={{ maxHeight: "80dvh", width: "calc(100% - 2rem)", maxWidth: "28rem" }}
       >
-        <div className="flex items-center justify-between mb-2.5 shrink-0">
+        <div className="flex items-center justify-between mb-3 shrink-0">
           <h2 className="font-bold text-sm">{title}</h2>
           <button onClick={onClose} className="w-7 h-7 rounded-md bg-bg2 hover:bg-red/15 hover:text-red flex items-center justify-center text-mute transition-colors">
             <Ic d={P.x} size={13} />
@@ -1043,7 +1053,8 @@ function Wrap({ children, title, onClose }: { children: ReactNode; title: string
         </div>
         <div
           ref={bodyRef}
-          className="flex-1 overflow-y-auto overscroll-contain pb-4"
+          className="flex-1 overflow-y-auto overscroll-contain"
+          style={{ paddingBottom: "120px", WebkitOverflowScrolling: "touch" }}
           onFocusCapture={e => {
             const t = e.target as HTMLElement;
             if (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT") {
