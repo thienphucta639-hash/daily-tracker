@@ -331,11 +331,15 @@ export function HolidaysManager({ onChanged }: { onChanged: () => void }) {
         <button onClick={() => {
           if (!name.trim() || !date) return;
           const fullNote = [note.trim(), evEmoji.trim() || "🎉"].join("|");
-          S.addCustomEvent({ name: name.trim(), date, note: fullNote });
+          const dl = daysUntil(date);
+          const remindDays: number[] = [];
+          [7, 14, 21, 30, 60, 90].forEach(d => { if (d < dl) remindDays.push(d); });
+          S.addCustomEvent({ name: name.trim(), date, note: fullNote, color: evColor, emoji: evEmoji.trim() || "🎉", remindDays });
           setName(""); setDate(""); setNote(""); setEvEmoji(""); hReload();
         }} className="px-4 min-h-[40px] bg-ink text-bg rounded-lg text-[10px] font-bold shrink-0">Them</button>
       </div>
       {name && <div className="flex gap-1.5"><input value={evEmoji} onChange={e => setEvEmoji(e.target.value)} placeholder="Icon (VD: 🎂)" maxLength={2} className={`${input} w-20 shrink-0`} /><input value={note} onChange={e => setNote(e.target.value)} placeholder="Ghi chu" className={`${input} flex-1`} /></div>}
+      {name && date && <div className="text-[8px] text-mute">Pet tu dong nhac truoc: 1 ngay, 1 tuan, 2 tuan, 3 tuan, 1 thang (neu con du ngay)</div>}
     </div>
     {[...custom].sort((a, b) => daysUntil(a.date) - daysUntil(b.date)).map(ev => {
       const dl = daysUntil(ev.date); const isPinned = pinned.includes(`ev_${ev.id}`);

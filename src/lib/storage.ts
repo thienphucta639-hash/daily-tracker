@@ -1004,7 +1004,7 @@ export function resetChecklist(clId: string) { // dùng lại lần đi sau
 export function deleteChecklist(clId: string) { save("t_checklists", load<Checklist>("t_checklists").filter(x => x.id !== clId)); }
 
 // ═══ CUSTOM EVENTS — sự kiện cá nhân cần đếm ngược (key: t_events) ═══
-export interface CustomEvent { id: string; name: string; date: string; note: string | null; createdAt: string; }
+export interface CustomEvent { id: string; name: string; date: string; note: string | null; color?: string; emoji?: string; remindDays?: number[]; createdAt: string; }
 export function getCustomEvents(): CustomEvent[] { return load<CustomEvent>("t_events"); }
 export function addCustomEvent(e: Omit<CustomEvent, "id" | "createdAt">): CustomEvent {
   const all = load<CustomEvent>("t_events"); const n = { ...e, id: uid(), createdAt: new Date().toISOString() };

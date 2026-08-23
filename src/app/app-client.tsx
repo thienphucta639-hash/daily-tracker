@@ -956,14 +956,18 @@ function DayNote({ status, date, onSave }: { status: S.DailyStatus | null; date:
   if (!ed) {
     const h = status && (status.sleepHours || status.waterCups || status.weight || status.dailyNote);
     return (<div onClick={() => setEd(true)} className="flex items-center gap-1 flex-wrap cursor-pointer group">
-      {h ? (<>{status.sleepHours != null && status.sleepHours > 0 && <span className="bg-blue2 text-blue border border-blue/20 px-1.5 py-0.5 rounded text-[10px] font-semibold">💤{(status.sleepHours / 60).toFixed(1)}h</span>}
-        {status.waterCups != null && status.waterCups > 0 && <span className="bg-blue2 text-blue border border-blue/20 px-1.5 py-0.5 rounded text-[10px] font-semibold">💧{status.waterCups}</span>}
-        {status.weight != null && status.weight > 0 && <span className="bg-green2 text-green border border-green/20 px-1.5 py-0.5 rounded text-[10px] font-semibold">⚖️{(status.weight / 1000).toFixed(1)}kg</span>}
-        {status.dailyNote && <span className="bg-card border border-line text-mute px-1.5 py-0.5 rounded text-[10px] truncate max-w-[130px] text-[10px]">"{status.dailyNote}"</span>}</>
-      ) : <button className="text-[10px] text-mute bg-card border border-dashed border-line hover:border-ink px-2 py-1 rounded-lg font-medium transition-colors">+ Ghi chú</button>}</div>);
+      {h ? (<>{status.sleepHours != null && status.sleepHours > 0 && <span className="bg-blue2 text-blue border border-blue/20 px-1.5 py-0.5 rounded text-[10px] font-semibold flex items-center gap-0.5"><Ic d={P.drop} size={9} /> {(status.sleepHours / 60).toFixed(1)}h</span>}
+        {status.waterCups != null && status.waterCups > 0 && <span className="bg-blue2 text-blue border border-blue/20 px-1.5 py-0.5 rounded text-[10px] font-semibold flex items-center gap-0.5"><Ic d={P.drop} size={9} /> {status.waterCups}</span>}
+        {status.weight != null && status.weight > 0 && <span className="bg-green2 text-green border border-green/20 px-1.5 py-0.5 rounded text-[10px] font-semibold flex items-center gap-0.5"><Ic d={P.target} size={9} /> {(status.weight / 1000).toFixed(1)}kg</span>}
+        {status.dailyNote && <span className="bg-card border border-line text-mute px-1.5 py-0.5 rounded text-[10px] truncate max-w-[130px]"><Ic d={P.note} size={9} cls="inline" /> {status.dailyNote}</span>}</>
+      ) : <button className="text-[10px] text-mute bg-card border border-dashed border-line hover:border-ink px-2 py-1 rounded-lg font-medium transition-colors flex items-center gap-1"><Ic d={P.note} size={11} /> Ghi chú</button>}</div>);
   }
   return (<div className="bg-card rounded-lg p-2.5 border border-line a-pop">
-    <div className="grid grid-cols-3 gap-1.5 mb-1.5"><input type="number" step="0.5" value={sl} onChange={e => setSl(e.target.value)} placeholder="💤h" className={inp} /><input type="number" value={wa} onChange={e => setWa(e.target.value)} placeholder="💧" className={inp} /><input type="number" step="0.1" value={wt} onChange={e => setWt(e.target.value)} placeholder="⚖️kg" className={inp} /></div>
+    <div className="grid grid-cols-3 gap-1.5 mb-1.5">
+      <div className="relative"><Ic d={P.drop} size={11} cls="absolute left-2 top-1/2 -translate-y-1/2 text-blue/50 pointer-events-none" /><input type="number" step="0.5" value={sl} onChange={e => setSl(e.target.value)} placeholder="Ngủ(h)" className="px-2 pl-7 py-1.5 rounded-md bg-bg2 border border-line text-xs text-center outline-none focus:border-ink w-full transition-colors" /></div>
+      <div className="relative"><Ic d={P.drop} size={11} cls="absolute left-2 top-1/2 -translate-y-1/2 text-blue/50 pointer-events-none" /><input type="number" value={wa} onChange={e => setWa(e.target.value)} placeholder="Nước" className="px-2 pl-7 py-1.5 rounded-md bg-bg2 border border-line text-xs text-center outline-none focus:border-ink w-full transition-colors" /></div>
+      <div className="relative"><Ic d={P.target} size={11} cls="absolute left-2 top-1/2 -translate-y-1/2 text-green/50 pointer-events-none" /><input type="number" step="0.1" value={wt} onChange={e => setWt(e.target.value)} placeholder="Kg" className="px-2 pl-7 py-1.5 rounded-md bg-bg2 border border-line text-xs text-center outline-none focus:border-ink w-full transition-colors" /></div>
+    </div>
     <input type="text" value={nt} onChange={e => setNt(e.target.value)} placeholder="Ghi chú..." className="w-full px-2 py-1.5 rounded-md bg-bg2 border border-line text-xs mb-1.5 outline-none focus:border-ink transition-colors" />
     <div className="flex gap-1.5">
       <button onClick={() => setEd(false)} className="flex-1 py-1 bg-bg2 text-mute rounded-md text-[10px] font-semibold">Hủy</button>
@@ -1035,17 +1039,15 @@ function Wrap({ children, title, onClose }: { children: ReactNode; title: string
   return (
     <div
       ref={overlayRef}
-      className="fixed inset-0 bg-bg/80 backdrop-blur-sm z-50 flex items-center justify-center"
+      className="fixed inset-0 bg-bg/80 backdrop-blur-sm z-50 flex items-center justify-center p-4"
       onClick={onClose}
-      style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, display: "flex", alignItems: "center" }}
     >
       <div
         ref={boxRef}
         onClick={e => e.stopPropagation()}
-        className="bg-card w-full sm:max-w-md rounded-xl p-4 border border-line flex flex-col mx-4"
-        style={{ maxHeight: "80dvh", width: "calc(100% - 2rem)", maxWidth: "28rem" }}
+        className="bg-card w-full max-w-md rounded-xl p-4 border border-line flex flex-col"
       >
-        <div className="flex items-center justify-between mb-3 shrink-0">
+        <div className="flex items-center justify-between mb-2.5 shrink-0">
           <h2 className="font-bold text-sm">{title}</h2>
           <button onClick={onClose} className="w-7 h-7 rounded-md bg-bg2 hover:bg-red/15 hover:text-red flex items-center justify-center text-mute transition-colors">
             <Ic d={P.x} size={13} />
@@ -2163,7 +2165,17 @@ function PetAssistant({ onMainReload }: { onMainReload?: () => void }) {
     SPECIAL_HOLIDAYS.forEach(sh => {
       const info = getSpecialHolidayDate(sh.key); if (!info) return;
       const rk = info.daysLeft <= 3 ? `hol3_${sh.key}_${keyBase}` : info.daysLeft <= 7 ? `hol7_${sh.key}_${keyBase}` : info.daysLeft <= 14 ? `hol14_${sh.key}_${keyBase}` : null;
-      if (rk && !S.getSeenKey(rk)) out.push({ key: rk, msg: `${info.name} con ${info.daysLeft} ngay! Bam "Le".`, sound: info.daysLeft <= 3, tab: "holiday" });
+      if (rk && !S.getSeenKey(rk)) out.push({ key: rk, msg: `${info.name} con ${info.daysLeft} ngay! Bam "Le" de xem countdown.`, sound: info.daysLeft <= 3, tab: "holiday" });
+    });
+    // Custom events with remindDays
+    S.getCustomEvents().forEach(ev => {
+      const dl = daysUntil(ev.date); if (dl < 0) return;
+      const reminds = ev.remindDays || [];
+      const matched = reminds.find(rd => rd === dl);
+      if (matched !== undefined) {
+        const rk = `ev_${ev.id}_${matched}_${keyBase}`;
+        if (!S.getSeenKey(rk)) out.push({ key: rk, msg: `${ev.emoji || "🎉"} ${ev.name} con ${dl} ngay! (${fmtDateDisp(ev.date)}) Bam "Le".`, sound: dl <= 1, tab: "holiday" });
+      }
     });
     const ex = S.getExpiringWithin(1);
     if (ex.length && !S.getSeenKey(`expiry_${keyBase}`)) out.push({ key: `expiry_${keyBase}`, tab: "expiry", msg: `⚠️ ${ex.length} thứ sắp hết hạn: ${ex.map(x => x.name).join(", ")}`, sound: true });
