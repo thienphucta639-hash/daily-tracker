@@ -1203,8 +1203,10 @@ function MealModal({ date, onDone, onClose }: { date: string; onDone: () => void
       {/* Step 2: Nutrition + price */}
       <div className="bg-bg2 rounded-lg px-2.5 py-1.5 mb-2 flex items-center justify-between">
         <span className="text-[11px] font-medium">{fn}</span>
-        <span className="text-[10px] text-mute">{tm} · {MEALS.find(m => m.value === mt)?.label}</span>
+        <button onClick={() => setStep(1)} className="text-[10px] text-mute hover:text-ink">← quay lai</button>
       </div>
+      {/* Image preserved from step 1 */}
+      {im && <div className="relative mb-2"><img src={im} alt="" className="w-full h-24 object-cover rounded-lg border border-line" /><button type="button" onClick={() => setIm(null)} className="absolute top-1 right-1 w-6 h-6 bg-bg/80 hover:bg-red text-ink rounded-full flex items-center justify-center"><Ic d={P.x} size={10} /></button></div>}
 
       {/* Saved presets — quick fill */}
       {(() => {
@@ -1795,11 +1797,7 @@ function AddPlanModal({ date, onDone, onClose }: { date: string; onDone: () => v
 /* ═══ ADD SCHEDULE TEMPLATE MODAL ═══ */
 function AddScheduleModal({ date, onDone, onClose }: { date: string; onDone: () => void; onClose: () => void }) {
   const [name, setName] = useState("");
-  const [blocks, setBlocks] = useState<S.ScheduleBlock[]>([
-    { time: "06:00", endTime: "07:00", title: "Tập luyện", category: "exercise" },
-    { time: "07:00", endTime: "07:30", title: "Ăn sáng", category: "eat" },
-    { time: "08:00", endTime: "12:00", title: "Làm việc", category: "work" },
-  ]);
+  const [blocks, setBlocks] = useState<S.ScheduleBlock[]>([]);
 
   const addBlock = () => {
     const lastTime = blocks.length > 0 ? blocks[blocks.length - 1].endTime || blocks[blocks.length - 1].time : "08:00";
@@ -1814,7 +1812,7 @@ function AddScheduleModal({ date, onDone, onClose }: { date: string; onDone: () 
   const canSave = name.trim() && blocks.some(b => b.title.trim());
 
   return (<Wrap title="Tạo thời khóa biểu" onClose={onClose}>
-    <input type="text" value={name} onChange={e => setName(e.target.value)} placeholder="Tên thời khóa biểu" className={`${ic} mb-2.5`} />
+    <input type="text" value={name} onChange={e => setName(e.target.value)} placeholder="Tên thời khóa biểu" className={`${ic} mb-2`} />
     <div className="space-y-2 mb-2.5 max-h-[40vh] overflow-y-auto">
       {blocks.map((b, i) => (
         <div key={i} className="bg-bg2 rounded-lg p-2 border border-line space-y-1.5">

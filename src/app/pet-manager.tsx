@@ -283,8 +283,9 @@ function GiftSection({ holidayKey, onChanged }: { holidayKey: string; onChanged:
 
 export function HolidaysManager({ onChanged }: { onChanged: () => void }) {
   void onChanged;
-  const [name, setName] = useState(""); const [date, setDate] = useState(""); const [note, setNote] = useState("");
+  const [name, setName] = useState(""); const [date, setDate] = useState(""); const [note, setNote] = useState(""); const [evEmoji, setEvEmoji] = useState(""); const [evColor, setEvColor] = useState("#6366f1");
   const custom = S.getCustomEvents();
+  void onChanged;
   const holidays = getCurrentAndNextMonthHolidays();
   const curMonth = holidays[0]?.monthLabel || "";
   const nextMonth = holidays.find(h => h.monthLabel !== curMonth)?.monthLabel || "";
@@ -294,9 +295,9 @@ export function HolidaysManager({ onChanged }: { onChanged: () => void }) {
   const [expanded, setExpanded] = useState<string | null>(null);
   return <div className="p-3 space-y-1.5">
     <div className="text-[10px] font-bold">Đếm ngược lễ & sự kiện</div>
-    {/* Special holidays — compact list, bấm để mở chi tiết */}
-    <div className="text-[8px] font-bold text-mute uppercase">Lễ đặc biệt (6)</div>
-    {SPECIAL_HOLIDAYS.map(sh => {
+    {/* Special holidays — sorted by daysLeft, compact list */}
+    <div className="text-[8px] font-bold text-mute uppercase">Lễ đặc biệt ({SPECIAL_HOLIDAYS.length})</div>
+    {[...SPECIAL_HOLIDAYS].sort((a, b) => { const ia = getSpecialHolidayDate(a.key), ib = getSpecialHolidayDate(b.key); return (ia?.daysLeft || 0) - (ib?.daysLeft || 0); }).map(sh => {
       const info = getSpecialHolidayDate(sh.key); if (!info) return null;
       const isPinned = pinned.includes(sh.key); const isExp = expanded === sh.key;
       return <div key={sh.key}>
@@ -319,14 +320,23 @@ export function HolidaysManager({ onChanged }: { onChanged: () => void }) {
         )}
       </div>;
     })}
-    {/* Custom events */}
+    {/* Custom events — sorted by daysLeft, with pin */}
     <div className="text-[8px] font-bold text-mute uppercase pt-1">Sự kiện cá nhân</div>
-    <div className="flex gap-1.5"><input value={name} onChange={e => setName(e.target.value)} placeholder="Tên sự kiện" className={input} /><input type="date" value={date} onChange={e => setDate(e.target.value)} className={`${input} shrink-0 w-28`} /><button onClick={() => { if (!name.trim() || !date) return; S.addCustomEvent({ name: name.trim(), date, note: note.trim() || null }); setName(""); setDate(""); setNote(""); onChanged(); }} className="px-3 min-h-[40px] bg-ink text-bg rounded-lg text-[10px] font-bold shrink-0">+</button></div>
-    {name && <input value={note} onChange={e => setNote(e.target.value)} placeholder="Ghi chú" className={input} />}
-    {[...custom].sort((a, b) => a.date.localeCompare(b.date)).filter(e => daysUntil(e.date) >= 0).map(ev => <div key={ev.id} className={`flex gap-2 items-center rounded-lg border px-2 py-1.5 ${daysUntil(ev.date) === 0 ? "border-gold/40 bg-gold/5" : daysUntil(ev.date) <= 3 ? "border-blue/30" : "border-line bg-bg2"}`}>
-      <div className="flex-1"><div className="text-[10px] font-bold">{ev.name}</div><div className={`text-[9px] ${daysUntil(ev.date) === 0 ? "text-gold font-bold" : daysUntil(ev.date) <= 3 ? "text-blue" : "text-mute"}`}>{daysUntil(ev.date) === 0 ? "HOM NAY!" : daysUntil(ev.date) === 1 ? "NGAY MAI" : `con ${daysUntil(ev.date)} ngay`} · {fmtDateDisp(ev.date)}</div></div>
-      <button onClick={() => { S.deleteCustomEvent(ev.id); onChanged(); }} className="w-7 h-7 text-mute">✕</button>
-    </div>)}
+    <div className="flex gap-1.5">
+      <input value={name} onChange={e => setName(e.target.value)} placeholder="Tên sự kiện (sn ban, hen...)" className={input} />
+      <input type="date" value={date} onChange={e => setDate(e.target.value)} className={`${input} shrink-0 w-24`} />
+      <input value={evColor} onChange={e => setEvColor(e.target.value)} type="color" className="w-9 h-9 shrink-0 rounded-lg bg-bg2 border border-line" title="Chon mau" />
+      <button onClick={() => { if (!name.trim() || !date) return; S.addCustomEvent({ name: name.trim(), date, note: note.trim() || null }); setName(""); setDate(""); setNote(""); onChanged(); }} className="px-3 min-h-[40px] bg-ink text-bg rounded-lg text-[10px] font-bold shrink-0">+</button>
+    </div>
+    {name && <div className="flex gap-1.5"><input value={evEmoji} onChange={e => setEvEmoji(e.target.value)} placeholder="icon (🎂, 🎁...)" maxLength={2} className={`${input} w-20 shrink-0`} /><input value={note} onChange={e => setNote(e.target.value)} placeholder="Ghi chú" className={input} /></div>}
+    {[...custom].sort((a, b) => daysUntil(a.date) - daysUntil(b.date)).filter(e => daysUntil(e.date) >= 0).map(ev => {
+      const dl = daysUntil(ev.date); const isPinned = pinned.includes(`ev_${ev.id}`);
+      return <div key={ev.id} className={`flex gap-1.5 items-center rounded-lg border px-2 py-1.5 ${dl === 0 ? "border-gold/40 bg-gold/5" : dl <= 3 ? "border-blue/30" : "border-line bg-bg2"}`}>
+        <div className="flex-1 flex items-center gap-1.5"><span className="text-[12px]">{ev.note?.split("|")[1] || "🎉"}</span><div><div className="text-[10px] font-bold">{ev.name}</div><div className={`text-[9px] ${dl === 0 ? "text-gold font-bold" : dl <= 3 ? "text-blue" : "text-mute"}`}>{dl === 0 ? "HOM NAY!" : dl === 1 ? "NGAY MAI" : `con ${dl} ngay`} · {fmtDateDisp(ev.date)}</div></div></div>
+        <button onClick={() => { S.toggleFestiveMain(`ev_${ev.id}`); onChanged(); }} className={`shrink-0 w-6 h-6 rounded text-[9px] font-bold ${isPinned ? "bg-green/15 text-green" : "text-mute"}`}>{isPinned ? "✓" : "📌"}</button>
+        <button onClick={() => { S.deleteCustomEvent(ev.id); onChanged(); }} className="w-6 h-6 text-mute hover:text-red">✕</button>
+      </div>;
+    })}
     {/* Regular VN holidays by month */}
     {curHolidays.length > 0 && <div className="text-[8px] font-bold text-mute uppercase pt-1">{curMonth}</div>}
     {curHolidays.map(h => <div key={h.date + h.name} className={`flex gap-2 items-center rounded-lg border px-2 py-1.5 ${h.daysLeft === 0 ? "border-gold/40 bg-gold/5" : "border-line bg-bg2"}`}>
