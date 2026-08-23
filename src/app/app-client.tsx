@@ -50,6 +50,8 @@ const P = {
   drop: "M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z", clock: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2",
   note: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M16 13H8M16 17H8M10 9H8",
   target: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
+  moon: "M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z",
+  scale: "M12 3v18M7 21h10M5 7h14M7 3l-2 4h14l-2-4",
   alert: "M10.3 2.9 1.8 17a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 2.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01",
   leaf: "M11 20A7 7 0 0 1 9.8 6.1C15.5 5.3 19 2 19 2c0 4.5-1.4 12.5-8 15.5M2 21c0-3 1.85-5.36 5.08-6.94",
   repeat: "M17 1l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3",
@@ -170,8 +172,9 @@ export default function App() {
       const tag = t.tagName;
       if (tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") return;
       const ensureVisible = () => {
-        t.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
-        window.scrollBy({ top: -80, behavior: "smooth" });
+        // Only scroll the main page, NOT inside modals (which use their own scroll)
+        const inModal = t.closest('[class*="z-50"]');
+        if (inModal) return;
       };
       setTimeout(ensureVisible, 120);
       setTimeout(ensureVisible, 320);
@@ -956,7 +959,7 @@ function DayNote({ status, date, onSave }: { status: S.DailyStatus | null; date:
   if (!ed) {
     const h = status && (status.sleepHours || status.waterCups || status.weight || status.dailyNote);
     return (<div onClick={() => setEd(true)} className="flex items-center gap-1 flex-wrap cursor-pointer group">
-      {h ? (<>{status.sleepHours != null && status.sleepHours > 0 && <span className="bg-blue2 text-blue border border-blue/20 px-1.5 py-0.5 rounded text-[10px] font-semibold flex items-center gap-0.5"><Ic d={P.drop} size={9} /> {(status.sleepHours / 60).toFixed(1)}h</span>}
+      {h ? (<>{status.sleepHours != null && status.sleepHours > 0 && <span className="bg-blue2 text-blue border border-blue/20 px-1.5 py-0.5 rounded text-[10px] font-semibold flex items-center gap-0.5"><Ic d={P.moon} size={9} /> {(status.sleepHours / 60).toFixed(1)}h</span>}
         {status.waterCups != null && status.waterCups > 0 && <span className="bg-blue2 text-blue border border-blue/20 px-1.5 py-0.5 rounded text-[10px] font-semibold flex items-center gap-0.5"><Ic d={P.drop} size={9} /> {status.waterCups}</span>}
         {status.weight != null && status.weight > 0 && <span className="bg-green2 text-green border border-green/20 px-1.5 py-0.5 rounded text-[10px] font-semibold flex items-center gap-0.5"><Ic d={P.target} size={9} /> {(status.weight / 1000).toFixed(1)}kg</span>}
         {status.dailyNote && <span className="bg-card border border-line text-mute px-1.5 py-0.5 rounded text-[10px] truncate max-w-[130px]"><Ic d={P.note} size={9} cls="inline" /> {status.dailyNote}</span>}</>
@@ -964,7 +967,7 @@ function DayNote({ status, date, onSave }: { status: S.DailyStatus | null; date:
   }
   return (<div className="bg-card rounded-lg p-2.5 border border-line a-pop">
     <div className="grid grid-cols-3 gap-1.5 mb-1.5">
-      <div className="relative"><Ic d={P.drop} size={11} cls="absolute left-2 top-1/2 -translate-y-1/2 text-blue/50 pointer-events-none" /><input type="number" step="0.5" value={sl} onChange={e => setSl(e.target.value)} placeholder="Ngủ(h)" className="px-2 pl-7 py-1.5 rounded-md bg-bg2 border border-line text-xs text-center outline-none focus:border-ink w-full transition-colors" /></div>
+      <div className="relative"><Ic d={P.moon} size={11} cls="absolute left-2 top-1/2 -translate-y-1/2 text-blue/50 pointer-events-none" /><input type="number" step="0.5" value={sl} onChange={e => setSl(e.target.value)} placeholder="Ngủ(h)" className="px-2 pl-7 py-1.5 rounded-md bg-bg2 border border-line text-xs text-center outline-none focus:border-ink w-full transition-colors" /></div>
       <div className="relative"><Ic d={P.drop} size={11} cls="absolute left-2 top-1/2 -translate-y-1/2 text-blue/50 pointer-events-none" /><input type="number" value={wa} onChange={e => setWa(e.target.value)} placeholder="Nước" className="px-2 pl-7 py-1.5 rounded-md bg-bg2 border border-line text-xs text-center outline-none focus:border-ink w-full transition-colors" /></div>
       <div className="relative"><Ic d={P.target} size={11} cls="absolute left-2 top-1/2 -translate-y-1/2 text-green/50 pointer-events-none" /><input type="number" step="0.1" value={wt} onChange={e => setWt(e.target.value)} placeholder="Kg" className="px-2 pl-7 py-1.5 rounded-md bg-bg2 border border-line text-xs text-center outline-none focus:border-ink w-full transition-colors" /></div>
     </div>
@@ -1026,8 +1029,8 @@ function Wrap({ children, title, onClose }: { children: ReactNode; title: string
       } else if (elRect.top < bodyRect.top + pad) {
         body.scrollTop -= bodyRect.top - elRect.top + pad;
       }
-      // Also nudge browser scroll into the visual viewport
-      el.scrollIntoView({ block: "center", inline: "nearest", behavior: "smooth" });
+      // Do NOT call scrollIntoView — it conflicts with fixed positioning on iPhone and causes page jump
+      // The internal scroll container + padding handles visibility
     };
     requestAnimationFrame(() => {
       setTimeout(run, 80);
@@ -1039,13 +1042,13 @@ function Wrap({ children, title, onClose }: { children: ReactNode; title: string
   return (
     <div
       ref={overlayRef}
-      className="fixed inset-0 bg-bg/80 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 bg-bg/80 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center sm:p-4"
       onClick={onClose}
     >
       <div
         ref={boxRef}
         onClick={e => e.stopPropagation()}
-        className="bg-card w-full max-w-md rounded-xl p-4 border border-line flex flex-col"
+        className="bg-card w-full max-w-md sm:rounded-xl rounded-t-2xl p-4 border border-line flex flex-col sm:mx-4"
       >
         <div className="flex items-center justify-between mb-2.5 shrink-0">
           <h2 className="font-bold text-sm">{title}</h2>
