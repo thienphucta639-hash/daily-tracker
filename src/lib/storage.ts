@@ -925,7 +925,7 @@ export interface PlaceItem {
   bestFor?: string | null; priceRange?: string | null; rating?: number | null;
   createdAt: string;
 }
-export function getPlaces(): PlaceItem[] { return load<PlaceItem>("t_places"); }
+export function getPlaces(): PlaceItem[] { return load<PlaceItem>("t_places").sort((a, b) => b.createdAt.localeCompare(a.createdAt)); }
 export function addPlace(p: Omit<PlaceItem, "id" | "createdAt">): PlaceItem {
   const all = load<PlaceItem>("t_places"); const n = { ...p, id: uid(), createdAt: new Date().toISOString() };
   all.push(n); save("t_places", all); return n;
@@ -942,7 +942,7 @@ export interface BorrowItem {
   direction?: "lent" | "borrowed";
   note?: string | null; createdAt: string;
 }
-export function getBorrows(): BorrowItem[] { return load<BorrowItem>("t_borrows").filter(b => !b.returned); }
+export function getBorrows(): BorrowItem[] { return load<BorrowItem>("t_borrows").filter(b => !b.returned).sort((a, b) => b.createdAt.localeCompare(a.createdAt)); }
 export function addBorrow(b: Omit<BorrowItem, "id" | "createdAt" | "returned">): BorrowItem {
   const all = load<BorrowItem>("t_borrows"); const n = { ...b, id: uid(), returned: false, createdAt: new Date().toISOString() };
   all.push(n); save("t_borrows", all); return n;
@@ -975,7 +975,7 @@ export function setTop3(date: string, planIds: string[]) {
 // ═══ CHECKLISTS — mẫu đem đồ đi chơi/du lịch/học (key: t_checklists) ═══
 export interface ChecklistItem { id: string; name: string; checked: boolean; }
 export interface Checklist { id: string; name: string; icon: string; items: ChecklistItem[]; tripDate?: string | null; remindBefore?: number; createdAt: string; }
-export function getChecklists(): Checklist[] { return load<Checklist>("t_checklists"); }
+export function getChecklists(): Checklist[] { return load<Checklist>("t_checklists").sort((a, b) => b.createdAt.localeCompare(a.createdAt)); }
 export function addChecklist(c: Omit<Checklist, "id" | "createdAt">): Checklist {
   const all = load<Checklist>("t_checklists"); const n = { ...c, id: uid(), createdAt: new Date().toISOString() };
   all.push(n); save("t_checklists", all); return n;
@@ -1059,12 +1059,12 @@ export function toggleFestiveMain(key: string) {
 }
 
 // ═══ SHOPPING LIST — đồ cần mua cho bản thân (key: t_shopping) ═══
-export interface ShoppingItem { id: string; name: string; note: string | null; bought: boolean; createdAt: string; }
+export interface ShoppingItem { id: string; name: string; note: string | null; amount: number; recipient: string | null; bought: boolean; createdAt: string; }
 export function getShoppingList(): ShoppingItem[] {
   return load<ShoppingItem>("t_shopping").sort((a, b) => { if (a.bought !== b.bought) return a.bought ? 1 : -1; return b.createdAt.localeCompare(a.createdAt); });
 }
-export function addShoppingItem(name: string, note?: string | null): ShoppingItem {
-  const all = load<ShoppingItem>("t_shopping"); const n: ShoppingItem = { id: uid(), name, note: note || null, bought: false, createdAt: new Date().toISOString() };
+export function addShoppingItem(name: string, note?: string | null, amount?: number, recipient?: string | null): ShoppingItem {
+  const all = load<ShoppingItem>("t_shopping"); const n: ShoppingItem = { id: uid(), name, note: note || null, amount: amount || 0, recipient: recipient || null, bought: false, createdAt: new Date().toISOString() };
   all.push(n); save("t_shopping", all); return n;
 }
 export function toggleShoppingItem(id: string) {
@@ -1072,6 +1072,11 @@ export function toggleShoppingItem(id: string) {
   if (s) s.bought = !s.bought; save("t_shopping", all);
 }
 export function deleteShoppingItem(id: string) { save("t_shopping", load<ShoppingItem>("t_shopping").filter(s => s.id !== id)); }
+export function setShoppingRemind(id: string, remindDays: number) {
+  const all = load<ShoppingItem>("t_shopping"); const s = all.find(x => x.id === id);
+  if (s) { (s as ShoppingItem & { remindDays?: number }).remindDays = remindDays; }
+  save("t_shopping", all);
+}
 
 // ═══ GIFTS — quà mua cho ngày lễ (key: t_gifts) ═══
 export interface GiftItem {

@@ -419,19 +419,31 @@ export function OthersManager({ onChanged }: { onChanged: () => void }) {
 
 // ═══ TOP 3 ═══
 export function ShoppingManager({ onChanged }: { onChanged: () => void }) {
-  const [name, setName] = useState(""); const [note, setNote] = useState("");
+  const [name, setName] = useState(""); const [note, setNote] = useState(""); const [amount, setAmount] = useState(""); const [recipient, setRecipient] = useState(""); const [shopRemind, setShopRemind] = useState(""); const [shopLink, setShopLink] = useState("");
   const items = S.getShoppingList();
   return <div className="p-3 space-y-2">
     <div className="text-[10px] font-bold">Do can mua</div>
-    <div className="flex gap-1.5"><input value={name} onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && name.trim()) { S.addShoppingItem(name.trim(), note.trim() || null); setName(""); setNote(""); onChanged(); } }} placeholder="Ten mat hang" className={`${input} flex-1`} /><button onClick={() => { if (!name.trim()) return; S.addShoppingItem(name.trim(), note.trim() || null); setName(""); setNote(""); onChanged(); }} className="px-3 min-h-[40px] bg-ink text-bg rounded-lg text-[10px] font-bold shrink-0">+</button></div>
-    {name && <input value={note} onChange={e => setNote(e.target.value)} placeholder="Ghi chu" className={`${input} w-full`} />}
-    {items.length === 0 && <div className="text-[9px] text-mute text-center py-2">Chua co gi can mua. Them vao danh sach!</div>}
+    <input value={name} onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && name.trim()) { S.addShoppingItem(name.trim(), [note.trim(), shopLink.trim() || ""].join("|"), parseMoney(amount) || 0, recipient.trim() || null); S.setShoppingRemind(S.getShoppingList()[0].id, parseInt(shopRemind) || 0); setName(""); setNote(""); setAmount(""); setRecipient(""); setShopLink(""); setShopRemind(""); onChanged(); } }} placeholder="Ten mat hang" className={`${input} w-full`} />
+    {name && <div className="space-y-1.5">
+      <div className="flex gap-1.5">
+        <input value={recipient} onChange={e => setRecipient(e.target.value)} placeholder="Cho ai? (bo trong = minh)" className={`${input} flex-1`} />
+        <MoneyInput value={amount} onChange={setAmount} placeholder="So tien" />
+      </div>
+      <input value={shopLink} onChange={e => setShopLink(e.target.value)} placeholder="Link (Shopee, GG Maps...)" className={`${input} w-full`} />
+      <input value={note} onChange={e => setNote(e.target.value)} placeholder="Ghi chu" className={`${input} w-full`} />
+      <div className="flex gap-1.5"><label className="text-[8px] text-mute shrink-0 self-center">Nhanxac</label><input type="number" value={shopRemind} onChange={e => setShopRemind(e.target.value)} placeholder="So ngay" min="0" className={`${input} w-16 shrink-0`} /></div>
+    </div>}
+    <button onClick={() => { if (!name.trim()) return; S.addShoppingItem(name.trim(), [note.trim(), shopLink.trim()].join("|"), parseMoney(amount) || 0, recipient.trim() || null); S.setShoppingRemind(S.getShoppingList()[0].id, parseInt(shopRemind) || 0); setName(""); setNote(""); setAmount(""); setRecipient(""); setShopLink(""); setShopRemind(""); onChanged(); }} className="w-full min-h-[38px] bg-ink text-bg rounded-lg text-[10px] font-bold">+ Them</button>
+    {items.length === 0 && <div className="text-[9px] text-mute text-center py-2">Chua co gi can mua.</div>}
     {items.map(it => (
       <div key={it.id} className={`flex items-center gap-2 py-1 group ${it.bought ? "opacity-40" : ""}`}>
         <button onClick={() => { S.toggleShoppingItem(it.id); onChanged(); }} className={`w-5 h-5 rounded border-2 flex items-center justify-center text-[9px] shrink-0 ${it.bought ? "bg-green border-green" : "border-line"}`}>{it.bought && "✓"}</button>
-        <span className={`text-[11px] flex-1 ${it.bought ? "line-through" : ""}`}>{it.name}</span>
-        {it.note && <span className="text-[9px] text-mute truncate max-w-[60px]">{it.note}</span>}
-        <button onClick={() => { S.deleteShoppingItem(it.id); onChanged(); }} className="text-[9px] text-mute opacity-0 group-hover:opacity-100 hover:text-red">✕</button>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-1"><span className={`text-[11px] ${it.bought ? "line-through" : ""}`}>{it.name}</span>{it.amount > 0 && <span className="text-[9px] text-red shrink-0">{fmtCurrency(it.amount)}</span>}</div>
+          {it.recipient && <div className="text-[8px] text-mute">Cho: {it.recipient}</div>}
+          {(() => { const link = it.note?.split("|")[1] || ""; const n = it.note?.split("|")[0] || ""; return <><>{link && <button onClick={() => { try { window.open(link, "_blank"); } catch {} }} className="text-[8px] text-blue underline">Mo link</button>}</><>{n && <div className="text-[8px] text-mute truncate">{n}</div>}</></>; })()}
+        </div>
+        <button onClick={() => { S.deleteShoppingItem(it.id); onChanged(); }} className="text-[9px] text-mute opacity-100 group-hover:text-red shrink-0">✕</button>
       </div>
     ))}
   </div>;

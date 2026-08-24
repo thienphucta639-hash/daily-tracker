@@ -2158,7 +2158,7 @@ const PET_TALKS = [
 
 function PetAssistant({ onMainReload }: { onMainReload?: () => void }) {
   const [bubble, setBubble] = useState<string | null>(null);
-  const [bubbleTab, setBubbleTab] = useState<"remind" | "stats" | "expiry" | "renewal" | "others" | "top3" | "checklist" | "holiday" | null>(null);
+  const [bubbleTab, setBubbleTab] = useState<"remind" | "stats" | "expiry" | "renewal" | "others" | "top3" | "checklist" | "holiday" | "shopping" | null>(null);
   const [board, setBoard] = useState(false);
   const [boardTab, setBoardTab] = useState<"remind" | "stats" | "expiry" | "renewal" | "others" | "top3" | "checklist" | "holiday" | "shopping">("remind");
   const [show, setShow] = useState(false);
@@ -2181,7 +2181,7 @@ function PetAssistant({ onMainReload }: { onMainReload?: () => void }) {
   const nextAlert = useMemo(() => {
     // Alert thật theo dữ liệu thật — một lần/ngày mỗi loại
     const keyBase = formatDate(new Date());
-    type PetTab = "remind" | "stats" | "expiry" | "renewal" | "others" | "top3" | "checklist" | "holiday";
+    type PetTab = "remind" | "stats" | "expiry" | "renewal" | "others" | "top3" | "checklist" | "holiday" | "shopping";
     const out: { key: string; msg: string; sound: boolean; tab: PetTab }[] = [];
     // Holiday auto-reminders: 14 days, 7 days, 3 days before
     SPECIAL_HOLIDAYS.forEach(sh => {
@@ -2189,6 +2189,9 @@ function PetAssistant({ onMainReload }: { onMainReload?: () => void }) {
       const rk = info.daysLeft <= 3 ? `hol3_${sh.key}_${keyBase}` : info.daysLeft <= 7 ? `hol7_${sh.key}_${keyBase}` : info.daysLeft <= 14 ? `hol14_${sh.key}_${keyBase}` : null;
       if (rk && !S.getSeenKey(rk)) out.push({ key: rk, msg: `${info.name} con ${info.daysLeft} ngay! Bam "Le" de xem countdown.`, sound: info.daysLeft <= 3, tab: "holiday" });
     });
+    // Shopping items not bought yet
+    const openShop = S.getShoppingList().filter(s => !s.bought);
+    if (openShop.length && !S.getSeenKey(`shop_${keyBase}`)) out.push({ key: `shop_${keyBase}`, msg: `${openShop.length} do can mua chua xong! Bam "Mua" de xem.`, sound: false, tab: "shopping" });
     // Custom events with remindDays
     S.getCustomEvents().forEach(ev => {
       const dl = daysUntil(ev.date); if (dl < 0) return;
