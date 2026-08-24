@@ -10,7 +10,7 @@ import * as S from "@/lib/storage";
 import { migrateTimezone } from "@/lib/migrate";
 import { migrateImages, resolveImage, saveImage } from "@/lib/imgdb";
 import FinanceTools from "./finance-tools";
-import { ExpiryManager, RecurringManager, OthersManager, Top3Manager, ChecklistManager, HolidaysManager, FestiveCountdown, ThemedCountdown, playNotify } from "./pet-manager";
+import { ExpiryManager, RecurringManager, OthersManager, Top3Manager, ChecklistManager, HolidaysManager, FestiveCountdown, ThemedCountdown, ShoppingManager, playNotify } from "./pet-manager";
 import { fmtCompact, daysUntil } from "@/lib/utils";
 import { getUpcomingHolidays, SPECIAL_HOLIDAYS, getSpecialHolidayDate } from "@/lib/holidays";
 
@@ -485,7 +485,7 @@ export default function App() {
                       <div className="font-bold text-lg tnum shrink-0">{fmtElapsed(elapsed)}</div>
                     </div>
                     <div className="flex gap-1.5 mt-2">
-                      <button onClick={() => { S.stopLiveTrack(); reload(); }} className="flex items-center gap-1.5 px-4 py-2 bg-red/15 border border-red/25 text-red rounded-md text-[11px] font-bold transition-colors active:scale-95 min-h-[40px]"><Ic d={P.stop} size={12} sw={2.5} /> Dừng</button>
+                      <StopTrackingButton onStop={() => { S.stopLiveTrack(); reload(); }} />
                       <div className="flex-1 grid grid-cols-5 gap-1">{ACTS.filter(c => c.value !== live.category).slice(0, 5).map(c => (<button key={c.value} onClick={() => { S.startLiveTrack(c.label, c.value); reload(); }} className="h-9 rounded-md bg-bg2 hover:bg-line flex items-center justify-center transition-colors active:scale-90 border border-line"><CI cat={c.value} size={13} /></button>))}</div>
                     </div>
                   </div>
@@ -831,6 +831,25 @@ export default function App() {
 
 /* ═══ SMALL ═══ */
 function Em() { return <p className="text-[10px] text-mute2 py-1.5 text-center">Nhấn + để thêm</p>; }
+
+function StopTrackingButton({ onStop }: { onStop: () => void }) {
+  const [stage, setStage] = useState<"idle" | "confirm">("idle");
+  const holdRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const handleDown = () => {
+    if (stage === "idle") { setStage("confirm"); return; }
+    holdRef.current = setTimeout(() => { onStop(); setStage("idle"); }, 2000);
+  };
+  const handleUp = () => { if (holdRef.current) { clearTimeout(holdRef.current); holdRef.current = null; if (stage === "confirm") setTimeout(() => setStage("idle"), 500); } };
+  return (
+    <button
+      onClick={handleDown} onTouchStart={handleDown} onTouchEnd={handleUp} onTouchCancel={handleUp} onMouseDown={handleDown} onMouseUp={handleUp} onMouseLeave={handleUp}
+      className={`flex items-center gap-1.5 px-4 py-2 rounded-md text-[11px] font-bold transition-colors min-h-[40px] select-none ${stage === "confirm" ? "bg-red text-white border border-red animate-pulse" : "bg-red/15 border border-red/25 text-red"}`}
+    >
+      <Ic d={P.stop} size={12} sw={2.5} />
+      {stage === "confirm" ? "Giữ 2s để dừng" : "Dừng"}
+    </button>
+  );
+}
 
 function Sec({ title, icon, count, c, onT, onA, extra, children }: { title: string; icon: string; count: number; c: boolean; onT: () => void; onA: () => void; extra?: ReactNode; children: ReactNode; }) {
   return (<section className="bg-card rounded-lg border border-line overflow-hidden a-rise"><div className="flex items-center px-2.5 py-2 gap-1.5">
@@ -2141,7 +2160,7 @@ function PetAssistant({ onMainReload }: { onMainReload?: () => void }) {
   const [bubble, setBubble] = useState<string | null>(null);
   const [bubbleTab, setBubbleTab] = useState<"remind" | "stats" | "expiry" | "renewal" | "others" | "top3" | "checklist" | "holiday" | null>(null);
   const [board, setBoard] = useState(false);
-  const [boardTab, setBoardTab] = useState<"remind" | "stats" | "expiry" | "renewal" | "others" | "top3" | "checklist" | "holiday">("remind");
+  const [boardTab, setBoardTab] = useState<"remind" | "stats" | "expiry" | "renewal" | "others" | "top3" | "checklist" | "holiday" | "shopping">("remind");
   const [show, setShow] = useState(false);
   const [idx, setIdx] = useState(0);
   const [, setPetVersion] = useState(0);
@@ -2339,6 +2358,7 @@ function PetAssistant({ onMainReload }: { onMainReload?: () => void }) {
               ["renewal", P.repeat, "Gia hạn"],
               ["checklist", P.check, "Đem đâu"],
               ["holiday", P.calendar, "Lễ"],
+              ["shopping", P.wallet, "Mua"],
               ["others", P.box, "Khác"],
               ["stats", P.chart, "Ngày"],
             ] as const).map(([k, d, l]) => (
@@ -2499,6 +2519,9 @@ function PetAssistant({ onMainReload }: { onMainReload?: () => void }) {
 
             {/* Tab: Top 3 */}
             {boardTab === "top3" && <Top3Manager onChanged={petRefresh} />}
+
+            {/* Tab: Shopping */}
+            {boardTab === "shopping" && <ShoppingManager onChanged={() => { petRefresh(); onMainReload?.(); }} />}
           </div>
         </div>
       )}

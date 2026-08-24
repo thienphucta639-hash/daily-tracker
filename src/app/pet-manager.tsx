@@ -367,7 +367,7 @@ export function OthersManager({ onChanged }: { onChanged: () => void }) {
   const [tab, setTab] = useState<"places" | "borrow">("places");
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState(""); const [address, setAddress] = useState(""); const [note, setNote] = useState(""); const [best, setBest] = useState(""); const [price, setPrice] = useState(""); const [link, setLink] = useState(""); const [kind, setKind] = useState<S.PlaceItem["kind"]>("food"); const [expandedPlace, setExpandedPlace] = useState<string | null>(null);
-  const [borrower, setBorrower] = useState(""); const [item, setItem] = useState(""); const [ret, setRet] = useState(""); const [bNote, setBNote] = useState(""); const [priority, setPriority] = useState(1);
+  const [borrower, setBorrower] = useState(""); const [item, setItem] = useState(""); const [ret, setRet] = useState(""); const [bNote, setBNote] = useState(""); const [priority, setPriority] = useState(1); const [direction, setDirection] = useState<"lent" | "borrowed">("lent");
   const places = S.getPlaces(), borrows = S.getBorrows();
   return <div className="p-3 space-y-2">
     <div className="grid grid-cols-2 gap-1 bg-bg2 p-1 rounded-lg"><button onClick={() => { setTab("places"); setAdding(false); }} className={`min-h-[34px] rounded text-[9px] font-bold ${tab === "places" ? "bg-ink text-bg" : "text-mute"}`}>Địa điểm ({places.length})</button><button onClick={() => { setTab("borrow"); setAdding(false); }} className={`min-h-[34px] rounded text-[9px] font-bold ${tab === "borrow" ? "bg-ink text-bg" : "text-mute"}`}>Cho mượn ({borrows.length})</button></div>
@@ -395,15 +395,22 @@ export function OthersManager({ onChanged }: { onChanged: () => void }) {
       </div>)}
     </>}
     {tab === "borrow" && <>
-      {!adding ? <button onClick={() => setAdding(true)} className="w-full min-h-[36px] bg-ink text-bg rounded-lg text-[9px] font-bold">+ Ghi đồ cho mượn</button> : <div className="bg-bg2 border border-line rounded-lg p-2 space-y-1.5">
-        <div className="grid grid-cols-2 gap-1.5"><input value={borrower} onChange={e => setBorrower(e.target.value)} placeholder="Ai mượn" className={input} /><input value={item} onChange={e => setItem(e.target.value)} placeholder="Mượn gì" className={input} /></div>
+      {!adding ? <button onClick={() => setAdding(true)} className="w-full min-h-[36px] bg-ink text-bg rounded-lg text-[9px] font-bold">+ Them muc muon/tra</button> : <div className="bg-bg2 border border-line rounded-lg p-2 space-y-1.5">
+        <div className="grid grid-cols-2 gap-1">
+          <button onClick={() => setDirection("lent")} className={`min-h-[34px] rounded text-[8px] font-bold ${direction === "lent" ? "bg-ink text-bg" : "bg-card border border-line text-mute"}`}>Ai muon minh</button>
+          <button onClick={() => setDirection("borrowed")} className={`min-h-[34px] rounded text-[8px] font-bold ${direction === "borrowed" ? "bg-ink text-bg" : "bg-card border border-line text-mute"}`}>Minh muon ai</button>
+        </div>
+        {direction === "lent" ? (
+          <input value={borrower} onChange={e => setBorrower(e.target.value)} placeholder="Ai muon cua minh" className={`${input} w-full`} />
+        ) : null}
+        <input value={item} onChange={e => setItem(e.target.value)} placeholder={direction === "borrowed" ? "Minh muon gi?" : "Mượn gi?"} className={`${input} w-full`} />
         <label className="text-[8px] text-mute">Cần lấy lại ngày (tùy chọn)<input type="date" value={ret} onChange={e => setRet(e.target.value)} className={input} /></label>
         <div className="grid grid-cols-3 gap-1">{[0, 1, 2].map(p => <button key={p} onClick={() => setPriority(p)} className={`min-h-[32px] rounded text-[8px] font-bold ${priority === p ? "bg-ink text-bg" : "bg-card border border-line text-mute"}`}>{p === 0 ? "Không gấp" : p === 1 ? "Cần lại" : "Rất gấp"}</button>)}</div>
         <input value={bNote} onChange={e => setBNote(e.target.value)} placeholder="Ghi chú" className={input} />
-        <div className="flex gap-1.5"><button onClick={() => { if (!borrower.trim() || !item.trim()) return; S.addBorrow({ borrower: borrower.trim(), item: item.trim(), lentDate: formatDate(new Date()), expectedReturn: ret || null, priority, note: bNote || null }); setBorrower(""); setItem(""); setRet(""); setBNote(""); setAdding(false); onChanged(); }} className="flex-1 min-h-[38px] bg-ink text-bg rounded text-[9px] font-bold">Lưu</button><button onClick={() => setAdding(false)} className="px-3 bg-card border border-line rounded text-[9px]">✕</button></div>
+        <div className="flex gap-1.5"><button onClick={() => { const finalBorrower = direction === "borrowed" ? "" : borrower.trim(); if (!item.trim() || (direction === "lent" && !finalBorrower)) return; S.addBorrow({ borrower: finalBorrower || "(minh muon)", item: item.trim(), lentDate: formatDate(new Date()), expectedReturn: ret || null, priority, direction, note: bNote || null }); setBorrower(""); setItem(""); setRet(""); setBNote(""); setAdding(false); onChanged(); }} className="flex-1 min-h-[38px] bg-ink text-bg rounded text-[9px] font-bold">Lưu</button><button onClick={() => setAdding(false)} className="px-3 bg-card border border-line rounded text-[9px]">✕</button></div>
       </div>}
-      {borrows.map(b => { const left = b.expectedReturn ? daysUntil(b.expectedReturn) : null; const urgent = (b.priority || 0) >= 2 || (left !== null && left <= 0); return <div key={b.id} className={`bg-bg2 border rounded-lg p-2 ${urgent ? "border-red/50" : "border-line"}`}>
-        <div className="flex gap-2"><div className="flex-1"><b className="text-[10px]">{b.borrower} ← {b.item}</b><div className={`text-[9px] ${(b.priority || 0) >= 2 ? "text-red font-bold" : "text-mute"}`}>{(b.priority || 0) >= 2 ? "RẤT GẤP · " : ""}{left === null ? "Chưa đặt hạn trả" : left < 0 ? `Trễ ${-left} ngày` : left === 0 ? "CẦN TRẢ HÔM NAY" : `Còn ${left} ngày`}</div>{b.note && <div className="text-[9px]">{b.note}</div>}</div><button onClick={() => { S.markBorrowReturned(b.id); onChanged(); }} className="px-2 bg-green2 text-green rounded text-[8px] font-bold shrink-0">Đã trả</button></div>
+      {borrows.map(b => { const left = b.expectedReturn ? daysUntil(b.expectedReturn) : null; const urgent = (b.priority || 0) >= 2 || (left !== null && left <= 0); const iBorrowed = b.direction === "borrowed"; return <div key={b.id} className={`bg-bg2 border rounded-lg p-2 ${urgent ? "border-red/50" : "border-line"}`}>
+        <div className="flex gap-2"><div className="flex-1"><b className="text-[10px]">{iBorrowed ? "Minh muon" : "Ai muon"} <span className={iBorrowed ? "text-blue" : ""}>{b.borrower}</span> {b.item}</b><div className={`text-[9px] ${(b.priority || 0) >= 2 ? "text-red font-bold" : "text-mute"}`}>{(b.priority || 0) >= 2 ? "RẤT GẤP · " : ""}{left === null ? "Chưa đặt hạn trả" : left < 0 ? `Trễ ${-left} ngày` : left === 0 ? "CẦN TRẢ HÔM NAY" : `Còn ${left} ngày`}</div>{b.note && <div className="text-[9px]">{b.note}</div>}</div><button onClick={() => { S.markBorrowReturned(b.id); onChanged(); }} className="px-2 bg-green2 text-green rounded text-[8px] font-bold shrink-0">Đã trả</button></div>
         <div className="flex mt-1">{b.expectedReturn && <button onClick={() => { const d = prompt("Gia hạn tới (YYYY-MM-DD)", b.expectedReturn || ""); if (d) { S.extendBorrow(b.id, d); onChanged(); } }} className="text-blue text-[8px]">Gia hạn</button>}<button onClick={() => { S.deleteBorrow(b.id); onChanged(); }} className="text-mute text-[8px] ml-auto">Xóa</button></div>
       </div>; })}
     </>}
@@ -411,6 +418,25 @@ export function OthersManager({ onChanged }: { onChanged: () => void }) {
 }
 
 // ═══ TOP 3 ═══
+export function ShoppingManager({ onChanged }: { onChanged: () => void }) {
+  const [name, setName] = useState(""); const [note, setNote] = useState("");
+  const items = S.getShoppingList();
+  return <div className="p-3 space-y-2">
+    <div className="text-[10px] font-bold">Do can mua</div>
+    <div className="flex gap-1.5"><input value={name} onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && name.trim()) { S.addShoppingItem(name.trim(), note.trim() || null); setName(""); setNote(""); onChanged(); } }} placeholder="Ten mat hang" className={`${input} flex-1`} /><button onClick={() => { if (!name.trim()) return; S.addShoppingItem(name.trim(), note.trim() || null); setName(""); setNote(""); onChanged(); }} className="px-3 min-h-[40px] bg-ink text-bg rounded-lg text-[10px] font-bold shrink-0">+</button></div>
+    {name && <input value={note} onChange={e => setNote(e.target.value)} placeholder="Ghi chu" className={`${input} w-full`} />}
+    {items.length === 0 && <div className="text-[9px] text-mute text-center py-2">Chua co gi can mua. Them vao danh sach!</div>}
+    {items.map(it => (
+      <div key={it.id} className={`flex items-center gap-2 py-1 group ${it.bought ? "opacity-40" : ""}`}>
+        <button onClick={() => { S.toggleShoppingItem(it.id); onChanged(); }} className={`w-5 h-5 rounded border-2 flex items-center justify-center text-[9px] shrink-0 ${it.bought ? "bg-green border-green" : "border-line"}`}>{it.bought && "✓"}</button>
+        <span className={`text-[11px] flex-1 ${it.bought ? "line-through" : ""}`}>{it.name}</span>
+        {it.note && <span className="text-[9px] text-mute truncate max-w-[60px]">{it.note}</span>}
+        <button onClick={() => { S.deleteShoppingItem(it.id); onChanged(); }} className="text-[9px] text-mute opacity-0 group-hover:opacity-100 hover:text-red">✕</button>
+      </div>
+    ))}
+  </div>;
+}
+
 export function Top3Manager({ onChanged }: { onChanged: () => void }) {
   const today = formatDate(new Date()); const plans = S.getPlans(today).filter(p => !p.done); const top = S.getTop3(today);
   return <div className="p-3 space-y-2"><div className="text-[10px] font-bold">Top 3 hôm nay</div>{plans.length === 0 && <div className="text-[9px] text-mute">Chưa có kế hoạch.</div>}

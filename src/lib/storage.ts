@@ -426,6 +426,7 @@ export function exportAll(): string {
     places: load<PlaceItem>("t_places"), borrows: load<BorrowItem>("t_borrows"), top3: load<Top3Day>("t_top3"),
     checklists: load<Checklist>("t_checklists"), events: load<CustomEvent>("t_events"),
     gifts: load<GiftItem>("t_gifts"),
+    shopping: load<ShoppingItem>("t_shopping"),
   }, null, 2);
 }
 
@@ -460,6 +461,7 @@ export function importAll(json: string): boolean {
     if (d.checklists) save("t_checklists", d.checklists);
     if (d.events) save("t_events", d.events);
     if (d.gifts) save("t_gifts", d.gifts);
+    if (d.shopping) save("t_shopping", d.shopping);
     return true;
   } catch { return false; }
 }
@@ -937,6 +939,7 @@ export function suggestPlace(): PlaceItem | null {
 export interface BorrowItem {
   id: string; borrower: string; item: string; lentDate: string;
   expectedReturn: string | null; returned: boolean; priority?: number;
+  direction?: "lent" | "borrowed";
   note?: string | null; createdAt: string;
 }
 export function getBorrows(): BorrowItem[] { return load<BorrowItem>("t_borrows").filter(b => !b.returned); }
@@ -1054,6 +1057,21 @@ export function toggleFestiveMain(key: string) {
   const next = cur.includes(key) ? cur.filter(k => k !== key) : [...cur, key];
   localStorage.setItem("t_festive_main", JSON.stringify(next));
 }
+
+// ═══ SHOPPING LIST — đồ cần mua cho bản thân (key: t_shopping) ═══
+export interface ShoppingItem { id: string; name: string; note: string | null; bought: boolean; createdAt: string; }
+export function getShoppingList(): ShoppingItem[] {
+  return load<ShoppingItem>("t_shopping").sort((a, b) => { if (a.bought !== b.bought) return a.bought ? 1 : -1; return b.createdAt.localeCompare(a.createdAt); });
+}
+export function addShoppingItem(name: string, note?: string | null): ShoppingItem {
+  const all = load<ShoppingItem>("t_shopping"); const n: ShoppingItem = { id: uid(), name, note: note || null, bought: false, createdAt: new Date().toISOString() };
+  all.push(n); save("t_shopping", all); return n;
+}
+export function toggleShoppingItem(id: string) {
+  const all = load<ShoppingItem>("t_shopping"); const s = all.find(x => x.id === id);
+  if (s) s.bought = !s.bought; save("t_shopping", all);
+}
+export function deleteShoppingItem(id: string) { save("t_shopping", load<ShoppingItem>("t_shopping").filter(s => s.id !== id)); }
 
 // ═══ GIFTS — quà mua cho ngày lễ (key: t_gifts) ═══
 export interface GiftItem {
