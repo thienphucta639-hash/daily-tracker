@@ -246,6 +246,13 @@ export function postponeHabit(id: string, fromDate: string) {
   if (idx >= 0) all.splice(idx, 1);
   save("t_habits", all);
 }
+export function getHabitLast7(habitId: string): { date: string; done: boolean; isToday: boolean }[] {
+  const checks = new Set(load<HabitCheck>("t_habit_checks").filter(c => c.habitId === habitId).map(c => c.date));
+  const today = formatDate(new Date());
+  const out: { date: string; done: boolean; isToday: boolean }[] = [];
+  for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const ds = formatDate(d); out.push({ date: ds, done: checks.has(ds), isToday: ds === today }); }
+  return out;
+}
 export function getHabitChecks(date: string): HabitCheck[] {
   return load<HabitCheck>("t_habit_checks").filter(c => c.date === date);
 }
@@ -427,6 +434,7 @@ export function exportAll(): string {
     checklists: load<Checklist>("t_checklists"), events: load<CustomEvent>("t_events"),
     gifts: load<GiftItem>("t_gifts"),
     shopping: load<ShoppingItem>("t_shopping"),
+    busroutes: load<BusRoute>("t_busroutes"),
   }, null, 2);
 }
 
@@ -462,6 +470,20 @@ export function importAll(json: string): boolean {
     if (d.events) save("t_events", d.events);
     if (d.gifts) save("t_gifts", d.gifts);
     if (d.shopping) save("t_shopping", d.shopping);
+    if (d.busroutes) save("t_busroutes", d.busroutes);
+    // Restore embedded images back into IndexedDB
+    if (Array.isArray(d.images) && d.images.length) {
+      try {
+        const req = indexedDB.open("jay_tracker_images", 1);
+        req.onupgradeneeded = () => { req.result.createObjectStore("imgs"); };
+        req.onsuccess = () => {
+          const db = req.result;
+          const tx = db.transaction("imgs", "readwrite");
+          d.images.forEach((img: { id: string; data: string }) => tx.objectStore("imgs").put(img.data, img.id));
+          tx.oncomplete = () => db.close();
+        };
+      } catch { /* ignore */ }
+    }
     return true;
   } catch { return false; }
 }
@@ -481,6 +503,8 @@ export interface PlanItem {
   result: string | null;
   dayNote: string | null; // daily override note (rep/set/etc) — doesn't change original when copied
   sourceId: string | null; // original plan id if copied
+  phone?: string | null;   // SĐT người hẹn / quán
+  address?: string | null; // địa chỉ — 1 chạm mở Google Maps
   createdAt: string;
 }
 
@@ -598,6 +622,72 @@ export function applySchedule(scheduleId: string, date: string) {
   if (!s) return;
   s.items.forEach(block => {
     addPlan({ date, time: block.time, endTime: block.endTime || null, title: block.title, detail: null, category: block.category, priority: 0, budget: null });
+  });
+}
+
+// ═══ AUTO SNAPSHOT — survives cache clear better (IndexedDB) + last-backup tracking ═══
+export function getLastBackupAt(): number { return parseInt(localStorage.getItem("t_last_backup") || "0"); }
+export function setLastBackupAt() { localStorage.setItem("t_last_backup", String(Date.now())); }
+
+// Export including images from IndexedDB (so backups/snapshots contain photos too)
+export function exportAllWithImages(): Promise<string> {
+  return new Promise((resolve) => {
+    try {
+      const base = JSON.parse(exportAll());
+      const imgIds: string[] = [];
+      const collect = (arr: unknown[], key: string) => (arr as { [k: string]: unknown }[]).forEach(o => { const v = o[key]; if (typeof v === "string" && v.startsWith("idb:")) imgIds.push(v.slice(4)); });
+      collect(base.meals || [], "image"); collect(base.expenses || [], "image");
+      if (!imgIds.length) { base.images = []; resolve(JSON.stringify(base)); return; }
+      const req = indexedDB.open("jay_tracker_images", 1);
+      req.onupgradeneeded = () => { req.result.createObjectStore("imgs"); };
+      req.onsuccess = () => {
+        const db = req.result;
+        try {
+          const store = db.transaction("imgs", "readonly").objectStore("imgs");
+          const imgs: { id: string; data: string }[] = [];
+          let done = 0;
+          imgIds.forEach(id => {
+            const g = store.get(id);
+            g.onsuccess = () => { if (g.result) imgs.push({ id, data: g.result }); done++; if (done === imgIds.length) { base.images = imgs; db.close(); resolve(JSON.stringify(base)); } };
+            g.onerror = () => { done++; if (done === imgIds.length) { base.images = imgs; db.close(); resolve(JSON.stringify(base)); } };
+          });
+        } catch { db.close(); base.images = []; resolve(JSON.stringify(base)); }
+      };
+      req.onerror = () => { base.images = []; resolve(JSON.stringify(base)); };
+    } catch { resolve(exportAll()); }
+  });
+}
+
+// Save auto snapshot into IndexedDB (survives some cache situations)
+export function saveSnapshot(): void {
+  exportAllWithImages().then(data => doSaveSnapshot(data));
+}
+function doSaveSnapshot(data: string): void {
+  try {
+    const req = indexedDB.open("jay_tracker_snapshots", 1);
+    req.onupgradeneeded = () => { req.result.createObjectStore("snaps"); };
+    req.onsuccess = () => {
+      const db = req.result;
+      const tx = db.transaction("snaps", "readwrite");
+      tx.objectStore("snaps").put({ data, at: Date.now() }, "latest");
+      tx.oncomplete = () => db.close();
+    };
+  } catch { /* ignore */ }
+}
+
+export function loadSnapshot(): Promise<{ data: string; at: number } | null> {
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open("jay_tracker_snapshots", 1);
+      req.onupgradeneeded = () => { req.result.createObjectStore("snaps"); };
+      req.onsuccess = () => {
+        const db = req.result;
+        const get = db.transaction("snaps", "readonly").objectStore("snaps").get("latest");
+        get.onsuccess = () => { db.close(); resolve(get.result || null); };
+        get.onerror = () => { db.close(); resolve(null); };
+      };
+      req.onerror = () => resolve(null);
+    } catch { resolve(null); }
   });
 }
 
@@ -922,8 +1012,16 @@ export function cycleLabel(r: RecurringItem): string {
 export interface PlaceItem {
   id: string; name: string; kind: "food" | "coffee" | "play" | "other";
   note: string | null; link: string | null; address?: string | null;
+  phone?: string | null;
   bestFor?: string | null; priceRange?: string | null; rating?: number | null;
   createdAt: string;
+}
+
+// 1-chạm mở Google Maps với query (link sẵn hoặc tìm theo tên/địa chỉ)
+export function mapsUrl(p: { link?: string | null; address?: string | null; name?: string }): string {
+  if (p.link) return p.link;
+  const q = encodeURIComponent([p.name, p.address].filter(Boolean).join(", "));
+  return `https://www.google.com/maps/search/?api=1&query=${q}`;
 }
 export function getPlaces(): PlaceItem[] { return load<PlaceItem>("t_places").sort((a, b) => b.createdAt.localeCompare(a.createdAt)); }
 export function addPlace(p: Omit<PlaceItem, "id" | "createdAt">): PlaceItem {
@@ -1077,6 +1175,15 @@ export function setShoppingRemind(id: string, remindDays: number) {
   if (s) { (s as ShoppingItem & { remindDays?: number }).remindDays = remindDays; }
   save("t_shopping", all);
 }
+
+// ═══ BUS ROUTES — số xe bus + thời gian di chuyển (key: t_busroutes) ═══
+export interface BusRoute { id: string; busNumber: string; from: string | null; to: string | null; minutes: number; note: string | null; createdAt: string; }
+export function getBusRoutes(): BusRoute[] { return load<BusRoute>("t_busroutes").sort((a, b) => b.createdAt.localeCompare(a.createdAt)); }
+export function addBusRoute(busNumber: string, minutes: number, from?: string | null, to?: string | null, note?: string | null): BusRoute {
+  const all = load<BusRoute>("t_busroutes"); const n: BusRoute = { id: uid(), busNumber, from: from || null, to: to || null, minutes, note: note || null, createdAt: new Date().toISOString() };
+  all.push(n); save("t_busroutes", all); return n;
+}
+export function deleteBusRoute(id: string) { save("t_busroutes", load<BusRoute>("t_busroutes").filter(r => r.id !== id)); }
 
 // ═══ GIFTS — quà mua cho ngày lễ (key: t_gifts) ═══
 export interface GiftItem {

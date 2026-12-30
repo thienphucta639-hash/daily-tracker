@@ -10,7 +10,7 @@ import * as S from "@/lib/storage";
 import { migrateTimezone } from "@/lib/migrate";
 import { migrateImages, resolveImage, saveImage } from "@/lib/imgdb";
 import FinanceTools from "./finance-tools";
-import { ExpiryManager, RecurringManager, OthersManager, Top3Manager, ChecklistManager, HolidaysManager, FestiveCountdown, ThemedCountdown, ShoppingManager, playNotify } from "./pet-manager";
+import { ExpiryManager, RecurringManager, OthersManager, Top3Manager, ChecklistManager, HolidaysManager, FestiveCountdown, ThemedCountdown, ShoppingManager, BusManager, playNotify } from "./pet-manager";
 import { fmtCompact, daysUntil } from "@/lib/utils";
 import { getUpcomingHolidays, SPECIAL_HOLIDAYS, getSpecialHolidayDate } from "@/lib/holidays";
 
@@ -51,6 +51,8 @@ const P = {
   note: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M16 13H8M16 17H8M10 9H8",
   target: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
   moon: "M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z",
+  copy: "M8 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2zM5 16H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v1",
+  travel: "M4 16V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10M4 16h16M4 16l-1 3M20 16l1 3M8 4v12M16 4v12",
   scale: "M12 3v18M7 21h10M5 7h14M7 3l-2 4h14l-2-4",
   alert: "M10.3 2.9 1.8 17a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 2.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01",
   leaf: "M11 20A7 7 0 0 1 9.8 6.1C15.5 5.3 19 2 19 2c0 4.5-1.4 12.5-8 15.5M2 21c0-3 1.85-5.36 5.08-6.94",
@@ -74,6 +76,7 @@ export default function App() {
   const [showMonthReport, setShowMonthReport] = useState<S.MonthReport | null>(null);
   const [festiveMain, setFestiveMain] = useState<string[]>([]);
   const [col, setCol] = useState<Record<string, boolean>>({ me: true, e: true });
+  const [qnQuery, setQnQuery] = useState("");
   const [img, setImg] = useState<string | null>(null);
   const [streak, setStreak] = useState(0);
   const [streakBroken, setStreakBroken] = useState<string | null>(null);
@@ -443,9 +446,13 @@ export default function App() {
                   if (key.startsWith("ev_")) {
                     const ev = S.getCustomEvents().find(e => `ev_${e.id}` === key);
                     if (!ev) return null;
-                    const dl = daysUntil(ev.date); const emoji = ev.note?.split("|")[1] || "🎉";
+                    const dl = daysUntil(ev.date); const emoji = ev.emoji || ev.note?.split("|")[1] || "🎉";
                     return <div key={key} className="relative">
-                      <ThemedCountdown theme="love" name={ev.name} daysLeft={dl} date={ev.date} />
+                      <div className="rounded-xl p-3 text-white" style={{ background: `linear-gradient(135deg, ${ev.color || "#6366f1"}, #1a1a1a)` }}>
+                        <div className="text-[11px] font-bold text-center">{emoji} {ev.name}</div>
+                        <div className="text-center text-lg font-black mt-0.5">{dl === 0 ? "HOM NAY!" : `${dl} ngay`}</div>
+                        <div className="text-[8px] opacity-50 text-center">{fmtDateDisp(ev.date)}</div>
+                      </div>
                       <button onClick={() => { S.toggleFestiveMain(key); reload(); }} title="Bo khoi track chinh" className="absolute top-1 right-1 w-5 h-5 bg-black/40 hover:bg-red text-white rounded-full flex items-center justify-center text-[9px] z-20">✕</button>
                     </div>;
                   }
@@ -540,6 +547,11 @@ export default function App() {
                           </div>
                           {h.description && <div className="text-[10px] text-mute mt-0.5">{h.description}</div>}
                           {hc?.note && <div className="text-[9px] text-blue bg-blue2 border border-blue/20 rounded px-1.5 py-0.5 mt-0.5">{hc.note}</div>}
+                          <div className="flex items-center gap-1 mt-1">
+                            {S.getHabitLast7(h.id).map(d => (<span key={d.date} title={d.date} className={`w-3 h-3 rounded-full ${d.done ? "bg-green" : d.isToday ? "border border-ink bg-transparent" : "bg-line"}`} />))}
+                            <span className="text-[8px] text-mute2 ml-0.5">7 ngày</span>
+                            {hasTarget && !ck && <button type="button" onClick={(ev) => { ev.stopPropagation(); S.updateHabitCheck(h.id, date, progress + 1, hc?.note || null); if (progress + 1 >= (h.target || 1)) S.toggleHabitCheck(h.id, date); reload(); }} className="ml-auto px-2 py-0.5 bg-bg2 border border-line rounded text-[9px] font-bold active:scale-95">+1 {h.unit || ""}</button>}
+                          </div>
                           {isLate && <div className="text-[9px] text-red font-bold mt-0.5">⚠ Sắp hết ngày!</div>}
                           {/* Progress bar for target habits */}
                           {hasTarget && <div className="h-1 bg-bg2 rounded-full mt-1 overflow-hidden"><div className="h-full bg-green rounded-full transition-all" style={{ width: `${pct}%` }} /></div>}
@@ -578,26 +590,31 @@ export default function App() {
             </Sec>
 
             {/* QUICK NOTES */}
-            {qnotes.length > 0 && (
+            {qnotes.length > 0 && (() => {
+              const q = qnQuery.trim().toLowerCase();
+              const visible = [...qnotes.filter(n => n.pinned), ...qnotes.filter(n => !n.pinned)].filter(n => !q || n.text.toLowerCase().includes(q));
+              return (
               <div className="bg-card rounded-lg border border-line overflow-hidden">
                 <div className="px-2.5 py-1.5 flex items-center gap-1.5 border-b border-line">
                   <span className="text-mute"><Ic d={P.note} size={12} /></span><span className="font-bold text-xs">Ghi nhanh</span>
-                  <span className="text-[9px] text-mute2 tnum">({qnotes.length})</span>
+                  <input value={qnQuery} onChange={e => setQnQuery(e.target.value)} placeholder="Tim..." className="ml-auto w-20 px-2 py-1 rounded-md bg-bg2 border border-line text-[9px] outline-none focus:border-ink" />
                 </div>
                 <div className="px-2.5 py-1.5 space-y-0.5 max-h-32 overflow-y-auto">
-                  {[...qnotes.filter(n => n.pinned), ...qnotes.filter(n => !n.pinned)].map(n => (
+                  {visible.length === 0 && <div className="text-[9px] text-mute2 text-center py-1">Khong tim thay</div>}
+                  {visible.map(n => (
                     <div key={n.id} className="flex items-start gap-1.5 group py-0.5">
                       <span className="text-[9px] text-mute tnum shrink-0 mt-0.5">{n.time}</span>
                       {n.pinned && <span className="shrink-0 text-gold flex items-center"><Ic d={P.pin} size={9} /></span>}
                       <span className={`text-[12px] flex-1 ${n.pinned ? "font-medium" : ""}`}>{n.text}</span>
                       <button onClick={() => { const t = prompt("Sửa ghi chú:", n.text); if (t !== null && t.trim()) { S.editQuickNote(n.id, t.trim()); reload(); } }} className="text-mute2 hover:text-ink opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all shrink-0 min-w-[28px] min-h-[28px] flex items-center justify-center" title="Sửa"><Ic d={P.clip} size={10} /></button>
+                      <button onClick={() => { try { navigator.clipboard?.writeText(n.text); } catch {} }} className="text-mute2 hover:text-blue opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all shrink-0 min-w-[28px] min-h-[28px] flex items-center justify-center" title="Copy"><Ic d={P.clip} size={10} /></button>
                       <button onClick={() => { S.togglePinNote(n.id); reload(); }} className="text-mute2 hover:text-gold opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all shrink-0 min-w-[28px] min-h-[28px] flex items-center justify-center" title="Ghim"><Ic d={P.pin} size={10} /></button>
                       <button onClick={() => { if (confirm("Xóa?")) { S.deleteQuickNote(n.id); reload(); } }} className="text-mute2 hover:text-red opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all shrink-0 min-w-[28px] min-h-[28px] flex items-center justify-center" title="Xóa"><Ic d={P.x} size={10} /></button>
                     </div>
                   ))}
                 </div>
               </div>
-            )}
+            );})()}
             {isToday && <button onClick={() => setModal("qn")} className="text-[10px] text-mute bg-card border border-dashed border-line rounded-lg py-1.5 w-full hover:border-ink hover:text-ink transition-colors font-medium">+ Ghi nhanh</button>}
 
             {/* WEEK CHART — only on desktop or when idle */}
@@ -842,7 +859,7 @@ function StopTrackingButton({ onStop }: { onStop: () => void }) {
   const handleUp = () => { if (holdRef.current) { clearTimeout(holdRef.current); holdRef.current = null; if (stage === "confirm") setTimeout(() => setStage("idle"), 500); } };
   return (
     <button
-      onClick={handleDown} onTouchStart={handleDown} onTouchEnd={handleUp} onTouchCancel={handleUp} onMouseDown={handleDown} onMouseUp={handleUp} onMouseLeave={handleUp}
+      onPointerDown={handleDown} onPointerUp={handleUp} onPointerCancel={handleUp} onPointerLeave={handleUp}
       className={`flex items-center gap-1.5 px-4 py-2 rounded-md text-[11px] font-bold transition-colors min-h-[40px] select-none ${stage === "confirm" ? "bg-red text-white border border-red animate-pulse" : "bg-red/15 border border-red/25 text-red"}`}
     >
       <Ic d={P.stop} size={12} sw={2.5} />
@@ -1320,11 +1337,14 @@ function MealModal({ date, onDone, onClose }: { date: string; onDone: () => void
 
 function ActModal({ date, onDone, onClose }: { date: string; onDone: () => void; onClose: () => void }) {
   const [cat, setCat] = useState("work"); const [ti, setTi] = useState(""); const [dur, setDur] = useState(""); const [st, setSt] = useState("");
+  const recent = S.getActivities().slice(0, 6);
   return (<Wrap title="Thêm hoạt động" onClose={onClose}>
-    <div className="flex flex-wrap gap-1 mb-2.5">{ACTS.map(c => (<button key={c.value} onClick={() => setCat(c.value)} className={`px-2.5 py-1.5 rounded-md text-[10px] font-semibold transition-all flex items-center gap-1 ${cat === c.value ? "bg-ink text-bg" : "bg-bg2 text-mute border border-line"}`}><CI cat={c.value} size={12} /> {c.label}</button>))}</div>
+    {recent.length > 0 && <div className="mb-2"><div className="text-[9px] text-mute font-bold mb-1">Gần đây — bấm để lặp lại:</div><div className="flex gap-1 overflow-x-auto pb-0.5">{recent.map(a => (<button key={a.id} type="button" onClick={() => { setTi(a.title); setCat(a.category); setDur(a.durationMinutes ? String(a.durationMinutes) : ""); setSt(""); }} className="shrink-0 flex items-center gap-1 px-2 py-1.5 bg-bg2 border border-line rounded-lg text-[9px] font-bold min-h-[34px] active:scale-95"><CI cat={a.category} size={11} />{a.title}</button>))}</div></div>}
+    <div className="flex flex-wrap gap-1 mb-2">{ACTS.map(c => (<button key={c.value} onClick={() => setCat(c.value)} className={`px-2.5 py-1.5 rounded-md text-[10px] font-semibold transition-all flex items-center gap-1 ${cat === c.value ? "bg-ink text-bg" : "bg-bg2 text-mute border border-line"}`}><CI cat={c.value} size={12} /> {c.label}</button>))}</div>
     <input type="text" value={ti} onChange={e => setTi(e.target.value)} placeholder="Hoạt động" className={`${ic} mb-2`} />
-    <div className="flex gap-1.5 mb-2.5"><input type="time" value={st} onChange={e => setSt(e.target.value)} className={`${ic} flex-1`} /><input type="number" value={dur} onChange={e => setDur(e.target.value)} placeholder="Phút" className={`${ic} flex-1`} /></div>
-    <button onClick={() => { if (!ti.trim()) return; S.addActivity({ date, category: cat, title: ti.trim(), description: null, durationMinutes: dur ? parseInt(dur) : null, startTime: st || null, endTime: null }); onDone(); }} disabled={!ti.trim()} className="w-full py-2.5 rounded-lg bg-ink text-bg font-bold disabled:opacity-30 active:scale-[0.98]">Thêm</button>
+    <div className="flex gap-1.5 mb-1.5"><input type="time" value={st} onChange={e => setSt(e.target.value)} className={`${ic} flex-1`} /><button type="button" onClick={() => setSt(nowHHMM())} className="px-3 rounded-md bg-bg2 border border-line text-[9px] font-bold shrink-0">Bây giờ</button></div>
+    <div className="flex gap-1 mb-2 flex-wrap">{[15, 30, 45, 60, 90, 120].map(m => (<button key={m} type="button" onClick={() => setDur(String(m))} className={`px-2.5 py-1.5 rounded-md text-[9px] font-bold min-h-[34px] border ${dur === String(m) ? "bg-ink text-bg border-ink" : "bg-bg2 border-line text-mute"}`}>{m}p</button>))}<input type="number" value={dur} onChange={e => setDur(e.target.value)} placeholder="Tự nhập phút" className={`${ic} w-28 shrink-0`} /></div>
+    <button onClick={() => { if (!ti.trim()) return; S.addActivity({ date, category: cat, title: ti.trim(), description: null, durationMinutes: dur ? parseInt(dur) : null, startTime: st || null, endTime: null }); onDone(); }} disabled={!ti.trim()} className="w-full py-2.5 rounded-lg bg-ink text-bg font-bold disabled:opacity-30 active:scale-[0.98] min-h-[48px]">Thêm</button>
   </Wrap>);
 }
 
@@ -1337,6 +1357,7 @@ function ExpModal({ date, onDone, onClose }: { date: string; onDone: () => void;
   const [accountId, setAccountId] = useState(initialCash?.id || initialAccount?.id || "");
   const p = parseMoney(am);
   const expPresets = S.getExpensePresets();
+  const quickAmounts = ["5k", "10k", "15k", "20k", "30k", "50k", "100k", "200k"];
   return (<Wrap title="Thêm chi tiêu" onClose={onClose}>
     {expPresets.length > 0 && (
       <div className="mb-2">
@@ -1355,7 +1376,8 @@ function ExpModal({ date, onDone, onClose }: { date: string; onDone: () => void;
     <div className="flex flex-wrap gap-1 mb-2.5">{EXPS.map(c => (<button key={c.value} onClick={() => setCat(c.value)} className={`px-2.5 py-1.5 rounded-md text-[10px] font-semibold transition-all flex items-center gap-1 ${cat === c.value ? "bg-ink text-bg" : "bg-bg2 text-mute border border-line"}`}><CI cat={c.value} size={12} /> {c.label}</button>))}</div>
     <ImgP value={im} onChange={setIm} />
     <input type="text" value={ds} onChange={e => setDs(e.target.value)} placeholder="Mô tả" className={`${ic} mb-2`} />
-    <div className="mb-2"><MoneyIn value={am} onChange={setAm} placeholder="Số tiền" /></div>
+    <div className="mb-1"><MoneyIn value={am} onChange={setAm} placeholder="Số tiền" /></div>
+    <div className="flex gap-1 mb-2 flex-wrap">{quickAmounts.map(qa => (<button key={qa} type="button" onClick={() => setAm(am === qa ? "" : qa)} className={`px-2.5 py-1.5 rounded-md text-[9px] font-bold min-h-[32px] border ${am === qa ? "bg-ink text-bg border-ink" : "bg-bg2 border-line text-mute"}`}>{qa}</button>))}</div>
     {p != null && p > 0 && <PaymentPicker method={paymentMethod} setMethod={setPaymentMethod} accountId={accountId} setAccountId={setAccountId} />}
     {/* Save as preset */}
     {ds.trim() && p != null && p > 0 && (
@@ -1436,6 +1458,7 @@ function DebtSection({ onChanged }: { onChanged: () => void }) {
               </div>
               <div className="flex flex-col gap-1 shrink-0">
                 {remaining > 0 && <button onClick={() => { const v = prompt(`Trả khoản nợ "${d.creditor}" (còn ${fmtCurrency(remaining)}):`, ""); const n = v ? parseMoney(v) : null; if (n != null && n > 0) { S.payDebt(d.id, n); onChanged(); } }} className="px-2 py-1.5 bg-green2 border border-green/20 text-green rounded-md text-[9px] font-bold min-h-[32px] active:scale-95">Trả</button>}
+                <button onClick={() => { const v = prompt("Hạn mới (YYYY-MM-DD):", d.dueDate || ""); if (v && /^\d{4}-\d{2}-\d{2}$/.test(v.trim())) { S.updateDebt(d.id, { dueDate: v.trim() }); onChanged(); } }} className="px-2 py-1 bg-bg2 border border-line rounded-md text-[8px] font-bold min-h-[26px] active:scale-95">Hạn</button>
                 <button onClick={() => { if (confirm("Xóa khoản nợ?")) { S.deleteDebt(d.id); onChanged(); } }} className="text-mute2 hover:text-red min-w-[32px] min-h-[24px] flex items-center justify-center"><Ic d={P.x} size={10} /></button>
               </div>
             </div>
@@ -1753,10 +1776,12 @@ function AddPlanModal({ date, onDone, onClose }: { date: string; onDone: () => v
   const [remindDate, setRemindDate] = useState(date);
   const [remindColor, setRemindColor] = useState("#ffa502");
   const [remindNote, setRemindNote] = useState("");
+  const [phone, setPhone] = useState("");
+  const [address, setAddress] = useState("");
 
   const doSave = () => {
     if (!title.trim()) return;
-    const plan = S.addPlan({ date, time: time || null, endTime: endTime || null, title: title.trim(), detail: detail.trim() || null, category: cat, priority, budget: budgetParsed });
+    const plan = S.addPlan({ date, time: time || null, endTime: endTime || null, title: title.trim(), detail: detail.trim() || null, category: cat, priority, budget: budgetParsed, phone: phone.trim() || null, address: address.trim() || null });
     if (remind) S.addReminder({ planId: plan.id, planDate: date, planTitle: title.trim(), planTime: time || null, planEndTime: endTime || null, planDetail: detail.trim() || null, remindAt: remindDate, color: remindColor, attachment: remindNote.trim() || null });
     onDone();
   };
@@ -1784,6 +1809,10 @@ function AddPlanModal({ date, onDone, onClose }: { date: string; onDone: () => v
         {time && <span className="text-[10px] text-mute tnum">{time}</span>}
       </div>
       <input type="text" value={detail} onChange={e => setDetail(e.target.value)} placeholder="Chi tiết / mục tiêu" className={`${ic} mb-2`} />
+      <div className="grid grid-cols-2 gap-1.5 mb-2">
+        <input type="tel" inputMode="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="SĐT (gọi 1 chạm)" className={`${ic} min-h-[44px]`} />
+        <input type="text" value={address} onChange={e => setAddress(e.target.value)} placeholder="Địa chỉ (GG Maps)" className={`${ic} min-h-[44px]`} />
+      </div>
       <div className="mb-2"><MoneyIn value={budgetStr} onChange={setBudgetStr} placeholder="Chi phí dự kiến" /></div>
       <div className="grid grid-cols-3 gap-1.5 mb-2.5">
         {[{ v: 0, l: "Bình thường" }, { v: 1, l: "Quan trọng" }, { v: 2, l: "Gấp" }].map(p => (
@@ -1891,7 +1920,8 @@ function ScheduleSection({ date, onApply }: { date: string; onApply: () => void 
                 <div className="text-[12px] font-medium">{s.name}</div>
                 <div className="text-[10px] text-mute">{s.items.length} khung giờ · {s.items.map(b => b.time).join(", ")}</div>
               </div>
-              <button onClick={() => { S.applySchedule(s.id, date); onApply(); }} className="px-4 py-2 bg-green2 border border-green/20 text-green rounded-md text-[10px] font-bold min-h-[40px] transition-colors active:scale-95">Áp dụng</button>
+              <button onClick={() => { S.applySchedule(s.id, date); onApply(); }} className="px-3 py-2 bg-green2 border border-green/20 text-green rounded-md text-[10px] font-bold min-h-[40px] transition-colors active:scale-95">Áp dụng</button>
+              <button onClick={() => { S.applySchedule(s.id, addDaysStr(date, 1)); onApply(); }} className="px-3 py-2 bg-bg2 border border-line text-mute rounded-md text-[10px] font-bold min-h-[40px] active:scale-95" title="áp dụng ngày mai">+1 ngày</button>
               <button onClick={() => { if (confirm("Xóa?")) { S.deleteSchedule(s.id); onApply(); } }} className="text-mute2 hover:text-red opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all shrink-0 min-w-[40px] min-h-[40px] flex items-center justify-center"><Ic d={P.x} size={14} /></button>
             </div>
           ))}
@@ -2019,9 +2049,13 @@ function PlanList({ plans, date, onChanged, onAdd }: { plans: S.PlanItem[]; date
                   <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-mute flex-wrap">
                     <CI cat={p.category} size={12} />
                     {p.time && <span className="tnum">{p.time}{p.endTime ? `–${p.endTime}` : ""}</span>}
-                    {p.detail && <span className="truncate max-w-[150px]">{p.detail}</span>}
+                    {p.detail && <span className="truncate max-w-[120px]">{p.detail}</span>}
                     {p.budget != null && p.budget > 0 && <span className="bg-red2 text-red border border-red/20 px-1 py-0.5 rounded font-semibold tnum">{fmtCurrency(p.budget)}</span>}
                   </div>
+                  {(p.phone || p.address) && <div className="flex gap-1.5 mt-1">
+                    {p.phone && <a href={`tel:${p.phone}`} className="flex items-center gap-1 px-2 py-1 bg-green2 border border-green/20 text-green rounded-md text-[9px] font-bold min-h-[32px]">📞 {p.phone}</a>}
+                    {p.address && <a href={S.mapsUrl({ address: p.address, name: p.title })} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 px-2 py-1 bg-blue2 border border-blue/20 text-blue rounded-md text-[9px] font-bold min-h-[32px]">📍 Chỉ đường</a>}
+                  </div>}
                   {/* Result note */}
                   {p.done && p.result && <div className="mt-1 text-[10px] text-green bg-green2 border border-green/20 rounded px-1.5 py-0.5">✅ {p.result}</div>}
                   {p.done && !p.result && resultId !== p.id && (
@@ -2039,6 +2073,7 @@ function PlanList({ plans, date, onChanged, onAdd }: { plans: S.PlanItem[]; date
                     <button onClick={() => { const n = prompt("Ghi chú hôm nay (rep, set, số lượng...):", p.dayNote || ""); if (n !== null) { S.updatePlanDayNote(p.id, n); onChanged(); } }} className="mt-1 text-[9px] text-mute hover:text-ink">+ Ghi chú ngày</button>
                   )}
                 </div>
+                <button onClick={() => { S.addPlan({ date: addDaysStr(date, 1), time: p.time, endTime: p.endTime || null, title: p.title, detail: p.detail, category: p.category, priority: p.priority || 0, budget: p.budget }); onChanged(); }} className="text-mute2 hover:text-ink opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all shrink-0 mt-1 min-w-[28px] min-h-[28px] flex items-center justify-center" title="Nhân sang ngày mai"><Ic d={P.copy} size={12} /></button>
                 {!isPast && <button onClick={() => { S.deletePlan(p.id); onChanged(); }} className="text-mute2 hover:text-red opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all shrink-0 mt-1 min-w-[28px] min-h-[28px] flex items-center justify-center"><Ic d={P.x} size={12} /></button>}
               </div>
             </div>
@@ -2160,7 +2195,7 @@ function PetAssistant({ onMainReload }: { onMainReload?: () => void }) {
   const [bubble, setBubble] = useState<string | null>(null);
   const [bubbleTab, setBubbleTab] = useState<"remind" | "stats" | "expiry" | "renewal" | "others" | "top3" | "checklist" | "holiday" | "shopping" | null>(null);
   const [board, setBoard] = useState(false);
-  const [boardTab, setBoardTab] = useState<"remind" | "stats" | "expiry" | "renewal" | "others" | "top3" | "checklist" | "holiday" | "shopping">("remind");
+  const [boardTab, setBoardTab] = useState<"remind" | "stats" | "expiry" | "renewal" | "others" | "top3" | "checklist" | "holiday" | "shopping" | "bus">("remind");
   const [show, setShow] = useState(false);
   const [idx, setIdx] = useState(0);
   const [, setPetVersion] = useState(0);
@@ -2183,6 +2218,33 @@ function PetAssistant({ onMainReload }: { onMainReload?: () => void }) {
     const keyBase = formatDate(new Date());
     type PetTab = "remind" | "stats" | "expiry" | "renewal" | "others" | "top3" | "checklist" | "holiday" | "shopping";
     const out: { key: string; msg: string; sound: boolean; tab: PetTab }[] = [];
+    // Smart time engine: check today's unfinished plans with a time
+    {
+      const n2 = new Date(); const nowM = n2.getHours() * 60 + n2.getMinutes();
+      const toM = (t: string) => { const [h, mi] = t.split(":").map(Number); return h * 60 + mi; };
+      S.getPlans(keyBase).filter(p => !p.done && p.time).forEach(p => {
+        const pt = toM(p.time!); const diff = pt - nowM;
+        if (diff > 0 && diff <= 20 && !S.getSeenKey(`soon_${p.id}_${Math.floor(diff / 10)}`)) out.push({ key: `soon_${p.id}_${Math.floor(diff / 10)}`, msg: `"${p.title}" bat dau luc ${p.time} — con ${diff} phut!`, sound: true, tab: "remind" });
+        if (diff <= 0 && diff > -30 && !S.getSeenKey(`now_${p.id}_${keyBase}`)) out.push({ key: `now_${p.id}_${keyBase}`, msg: `"${p.title}" BAT DAU BAY GIO luc ${p.time}!`, sound: true, tab: "remind" });
+        if (diff <= -30 && !S.getSeenKey(`late_${p.id}_${keyBase}`)) out.push({ key: `late_${p.id}_${keyBase}`, msg: `"${p.title}" (luc ${p.time}) da TRE ${-diff} phut — lam gi do!`, sound: true, tab: "remind" });
+      });
+    }
+    // Empty-day check: nothing tracked today after 10:00
+    if (new Date().getHours() >= 10) {
+      const hasAny = S.getMeals(keyBase).length || S.getExpenses(keyBase).length || S.getActivities(keyBase).length;
+      if (!hasAny && !S.getSeenKey(`empty_${keyBase}`)) out.push({ key: `empty_${keyBase}`, msg: "Hom nay chua ghi gi ca! Ban dang lam gi? Mo track hoac ghi nhanh di!", sound: false, tab: "remind" });
+    }
+    // Backup safety nag (weekly, max 3/day reset by date key)
+    {
+      const days = S.getLastBackupAt() ? Math.floor((Date.now() - S.getLastBackupAt()) / 86400000) : 8;
+      if (days >= 7 && !S.getSeenKey(`bk_${keyBase}`)) out.push({ key: `bk_${keyBase}`, msg: `Da ${days} ngay khong tai file sao luu! Xoa cache la mat du lieu — vao Lich su tai ngay!`, sound: true, tab: "stats" });
+    }
+    // Upcoming plans tomorrow — evening reminder
+    if (new Date().getHours() >= 20) {
+      const tom = formatDate(new Date(Date.now() + 86400000));
+      const tomPlans = S.getPlans(tom).filter(p => !p.done);
+      if (tomPlans.length && !S.getSeenKey(`tom_${keyBase}`)) out.push({ key: `tom_${keyBase}`, msg: `Mai co ${tomPlans.length} ke hoach: ${tomPlans.slice(0, 2).map(p => p.title).join(", ")}${tomPlans.length > 2 ? "..." : ""}. Chuc ngu ngon!`, sound: false, tab: "remind" });
+    }
     // Holiday auto-reminders: 14 days, 7 days, 3 days before
     SPECIAL_HOLIDAYS.forEach(sh => {
       const info = getSpecialHolidayDate(sh.key); if (!info) return;
@@ -2195,11 +2257,10 @@ function PetAssistant({ onMainReload }: { onMainReload?: () => void }) {
     // Custom events with remindDays
     S.getCustomEvents().forEach(ev => {
       const dl = daysUntil(ev.date); if (dl < 0) return;
-      const reminds = ev.remindDays || [];
-      const matched = reminds.find(rd => rd === dl);
-      if (matched !== undefined) {
-        const rk = `ev_${ev.id}_${matched}_${keyBase}`;
-        if (!S.getSeenKey(rk)) out.push({ key: rk, msg: `${ev.emoji || "🎉"} ${ev.name} con ${dl} ngay! (${fmtDateDisp(ev.date)}) Bam "Le".`, sound: dl <= 1, tab: "holiday" });
+      const reminds = (ev.remindDays || []).filter(rd => dl <= rd).sort((a, b) => b - a);
+      const pending = reminds.find(rd => !S.getSeenKey(`ev_${ev.id}_${rd}`));
+      if (pending !== undefined) {
+        out.push({ key: `ev_${ev.id}_${pending}`, msg: `${ev.emoji || "🎉"} ${ev.name} ${dl === 0 ? "HOM NAY" : `con ${dl} ngay`}! (${fmtDateDisp(ev.date)}) Bam "Le".`, sound: dl <= 1, tab: "holiday" });
       }
     });
     const ex = S.getExpiringWithin(1);
@@ -2353,7 +2414,7 @@ function PetAssistant({ onMainReload }: { onMainReload?: () => void }) {
       {board && (
         <div className="bg-card border border-line rounded-xl shadow-2xl a-pop w-[270px] max-h-[55vh] overflow-hidden flex flex-col">
           {/* Header */}
-          <div className="px-2 py-1.5 border-b border-line flex items-center gap-1 shrink-0">
+          <div className="px-2 py-1.5 border-b border-line flex items-center gap-1 shrink-0 overflow-x-auto">
             {([
               ["remind", P.alert, "Nhắc"],
               ["top3", P.star, "Top3"],
@@ -2361,11 +2422,12 @@ function PetAssistant({ onMainReload }: { onMainReload?: () => void }) {
               ["renewal", P.repeat, "Gia hạn"],
               ["checklist", P.check, "Đem đâu"],
               ["holiday", P.calendar, "Lễ"],
+              ["bus", P.travel, "Xe bus"],
               ["shopping", P.wallet, "Mua"],
               ["others", P.box, "Khác"],
               ["stats", P.chart, "Ngày"],
             ] as const).map(([k, d, l]) => (
-              <button key={k} onClick={() => setBoardTab(k)} title={l} className={`flex-1 py-1.5 rounded-md flex items-center justify-center min-h-[34px] transition-all ${boardTab === k ? "bg-ink text-bg" : "text-mute hover:text-ink"}`}><Ic d={d} size={13}/></button>
+              <button key={k} onClick={() => setBoardTab(k)} title={l} className={`shrink-0 px-3 py-1.5 rounded-md flex items-center justify-center min-h-[34px] transition-all ${boardTab === k ? "bg-ink text-bg" : "text-mute hover:text-ink"}`}><Ic d={d} size={13}/></button>
             ))}
             <button onClick={() => setBoard(false)} className="min-w-[32px] min-h-[32px] flex items-center justify-center text-mute hover:text-ink shrink-0"><Ic d={P.x} size={13} /></button>
           </div>
@@ -2525,6 +2587,9 @@ function PetAssistant({ onMainReload }: { onMainReload?: () => void }) {
 
             {/* Tab: Shopping */}
             {boardTab === "shopping" && <ShoppingManager onChanged={() => { petRefresh(); onMainReload?.(); }} />}
+
+            {/* Tab: Bus routes */}
+            {boardTab === "bus" && <BusManager onChanged={petRefresh} />}
           </div>
         </div>
       )}
@@ -2598,6 +2663,24 @@ function PetAssistant({ onMainReload }: { onMainReload?: () => void }) {
   );
 }
 
+/* ═══ BACKUP — auto snapshot + export/import + restore snapshot ═══ */
+function BackupSection({ onChanged, onClose }: { onChanged: () => void; onClose: () => void }) {
+  const [snap, setSnap] = useState<{ data: string; at: number } | null>(null);
+  useEffect(() => { S.saveSnapshot(); S.loadSnapshot().then(setSnap); }, []);
+  const daysSince = S.getLastBackupAt() ? Math.floor((Date.now() - S.getLastBackupAt()) / 86400000) : 99;
+  const download = () => { S.setLastBackupAt(); S.exportAllWithImages().then(data => { S.saveSnapshot(); const b = new Blob([data], { type: "application/json" }); const a = document.createElement("a"); a.download = `backup-${formatDate(new Date())}.json`; a.href = URL.createObjectURL(b); a.click(); }); };
+  return <div className="mt-2.5 pt-2.5 border-t border-line">
+    <div className="text-[9px] font-bold text-mute2 uppercase tracking-widest mb-1">Sao lưu</div>
+    {daysSince > 6 && <div className="mb-1.5 rounded-md border border-gold/30 bg-gold2 px-2 py-1.5 text-[10px] text-gold font-medium">⚠ {daysSince > 90 ? "Chua bao gio" : `Da ${daysSince} ngay`} sao luu file. Xoa cache la mat het — tai file ngay hom nay!</div>}
+    {snap && <div className="mb-1.5 rounded-md bg-bg2 border border-line px-2 py-1 text-[9px] text-mute">Snapshot tu dong: {fmtDateDisp(formatDate(new Date(snap.at)))}</div>}
+    <div className="flex gap-1.5">
+      <button onClick={download} className="flex-1 flex items-center justify-center gap-1 py-2 bg-ink text-bg rounded-lg text-[11px] font-bold transition-colors"><Ic d={P.dl} size={12} /> Xuat file</button>
+      <label className="flex-1 flex items-center justify-center gap-1 py-2 bg-bg2 hover:bg-line border border-line text-ink2 rounded-lg text-[11px] font-bold transition-colors cursor-pointer"><Ic d={P.ul} size={12} /> Nhap file<input type="file" accept=".json" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (!f) return; const r = new FileReader(); r.onload = () => { if (S.importAll(String(r.result))) { S.setLastBackupAt(); alert("Khoi phuc thanh cong!"); onChanged(); onClose(); } else alert("Loi file!"); }; r.readAsText(f); }} /></label>
+    </div>
+    {snap && <button onClick={() => { if (!confirm("Khoi phuc tu snapshot " + fmtDateDisp(formatDate(new Date(snap.at))) + " ?")) return; if (S.importAll(snap.data)) { alert("Xong!"); onChanged(); onClose(); } }} className="mt-1.5 w-full py-1.5 bg-bg2 hover:bg-line border border-line text-ink2 rounded-lg text-[10px] font-bold transition-colors">Khoi phuc tu snapshot gan nhat</button>}
+  </div>;
+}
+
 function HistModal({ onClose, onPick, onChanged }: { onClose: () => void; onPick: (d: string) => void; onChanged: () => void }) {
   const hist = S.getHistory().filter(d => d.date !== formatDate(new Date()));
   const totAll = S.getHistory().reduce((s, d) => s + d.expensesTotal, 0);
@@ -2616,11 +2699,6 @@ function HistModal({ onClose, onPick, onChanged }: { onClose: () => void; onPick
         </button>))}</div>
     )}
     {totAll > 0 && <div className="mt-2.5 bg-red2 border border-red/20 rounded-lg px-2.5 py-1.5 flex items-center justify-between"><span className="text-[11px] font-semibold text-red">Tổng tất cả</span><span className="font-bold text-red tnum">{fmtCurrency(totAll)}</span></div>}
-    <div className="mt-2.5 pt-2.5 border-t border-line"><div className="text-[9px] font-bold text-mute2 uppercase tracking-widest mb-1.5">Sao lưu</div>
-      <div className="flex gap-1.5">
-        <button onClick={() => { const b = new Blob([S.exportAll()], { type: "application/json" }); const a = document.createElement("a"); a.download = `backup.json`; a.href = URL.createObjectURL(b); a.click(); }} className="flex-1 flex items-center justify-center gap-1 py-1.5 bg-bg2 hover:bg-line border border-line text-ink2 rounded-lg text-[11px] font-bold transition-colors"><Ic d={P.dl} size={12} /> Xuất</button>
-        <label className="flex-1 flex items-center justify-center gap-1 py-1.5 bg-bg2 hover:bg-line border border-line text-ink2 rounded-lg text-[11px] font-bold transition-colors cursor-pointer"><Ic d={P.ul} size={12} /> Nhập<input type="file" accept=".json" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (!f) return; const r = new FileReader(); r.onload = () => { if (S.importAll(String(r.result))) { alert("OK!"); onChanged(); onClose(); } else alert("Lỗi!"); }; r.readAsText(f); }} /></label>
-      </div>
-    </div>
+    <BackupSection onChanged={onChanged} onClose={onClose} />
   </Wrap>);
 }

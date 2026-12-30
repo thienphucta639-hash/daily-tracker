@@ -55,7 +55,7 @@ export function ExpiryManager({ onChanged }: { onChanged: () => void }) {
 // ═══ RECURRING ═══
 export function RecurringManager({ onChanged }: { onChanged: () => void }) {
   const [name, setName] = useState(""); const [amount, setAmount] = useState(""); const [next, setNext] = useState(""); const [endDate, setEndDate] = useState(""); const [cycle, setCycle] = useState<S.RecurringItem["cycle"]>("monthly"); const [kind, setKind] = useState<S.RecurringItem["kind"]>("subscription"); const [note, setNote] = useState(""); const [keep, setKeep] = useState(true);
-  const items = S.getRecurringDueWithin(999); const kindLabel: Record<S.RecurringItem["kind"], string> = { subscription: "Gói", insurance: "Bảo hiểm", vehicle: "Xe", bill: "Hóa đơn", chore: "Việc", other: "Khác" };
+  const items = S.getRecurringDueWithin(999).slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt)); const kindLabel: Record<S.RecurringItem["kind"], string> = { subscription: "Gói", insurance: "Bảo hiểm", vehicle: "Xe", bill: "Hóa đơn", chore: "Việc", other: "Khác" };
   return <div className="p-3 space-y-2">
     <div className="text-[10px] font-bold">Gia hạn định kỳ</div>
     <input value={name} onChange={e => setName(e.target.value)} placeholder="4G 10k/ngày, Gym 7 tháng, Netflix..." className={input} />
@@ -350,15 +350,7 @@ export function HolidaysManager({ onChanged }: { onChanged: () => void }) {
         <button onClick={() => { S.deleteCustomEvent(ev.id); hReload(); }} className="w-6 h-6 text-mute hover:text-red">✕</button>
       </div>;
     })}
-    {/* Regular VN holidays by month */}
-    {curHolidays.length > 0 && <div className="text-[8px] font-bold text-mute uppercase pt-1">{curMonth}</div>}
-    {curHolidays.map(h => <div key={h.date + h.name} className={`flex gap-2 items-center rounded-lg border px-2 py-1.5 ${h.daysLeft === 0 ? "border-gold/40 bg-gold/5" : "border-line bg-bg2"}`}>
-      <div className="flex-1"><div className="text-[10px] font-bold">{h.name}</div><div className={`text-[9px] ${h.daysLeft === 0 ? "text-gold font-bold" : h.daysLeft <= 3 ? "text-blue" : "text-mute"}`}>{h.daysLeft === 0 ? "HOM NAY!" : h.daysLeft === 1 ? "NGAY MAI" : `con ${h.daysLeft} ngay`} · {fmtDateDisp(h.date)}</div></div>
-    </div>)}
-    {nextHolidays.length > 0 && <div className="text-[8px] font-bold text-mute uppercase pt-1">{nextMonth}</div>}
-    {nextHolidays.map(h => <div key={h.date + h.name} className={`flex gap-2 items-center rounded-lg border px-2 py-1.5 ${h.daysLeft === 0 ? "border-gold/40 bg-gold/5" : "border-line bg-bg2"}`}>
-      <div className="flex-1"><div className="text-[10px] font-bold">{h.name}</div><div className={`text-[9px] ${h.daysLeft === 0 ? "text-gold font-bold" : "text-mute"}`}>{h.daysLeft === 0 ? "HOM NAY!" : `con ${h.daysLeft} ngay`} · {fmtDateDisp(h.date)}</div></div>
-    </div>)}
+
   </div>;
 }
 
@@ -366,7 +358,7 @@ export function HolidaysManager({ onChanged }: { onChanged: () => void }) {
 export function OthersManager({ onChanged }: { onChanged: () => void }) {
   const [tab, setTab] = useState<"places" | "borrow">("places");
   const [adding, setAdding] = useState(false);
-  const [name, setName] = useState(""); const [address, setAddress] = useState(""); const [note, setNote] = useState(""); const [best, setBest] = useState(""); const [price, setPrice] = useState(""); const [link, setLink] = useState(""); const [kind, setKind] = useState<S.PlaceItem["kind"]>("food"); const [expandedPlace, setExpandedPlace] = useState<string | null>(null);
+  const [name, setName] = useState(""); const [address, setAddress] = useState(""); const [note, setNote] = useState(""); const [best, setBest] = useState(""); const [price, setPrice] = useState(""); const [link, setLink] = useState(""); const [phone, setPhone] = useState(""); const [kind, setKind] = useState<S.PlaceItem["kind"]>("food"); const [expandedPlace, setExpandedPlace] = useState<string | null>(null);
   const [borrower, setBorrower] = useState(""); const [item, setItem] = useState(""); const [ret, setRet] = useState(""); const [bNote, setBNote] = useState(""); const [priority, setPriority] = useState(1); const [direction, setDirection] = useState<"lent" | "borrowed">("lent");
   const places = S.getPlaces(), borrows = S.getBorrows();
   return <div className="p-3 space-y-2">
@@ -376,10 +368,10 @@ export function OthersManager({ onChanged }: { onChanged: () => void }) {
         <div className="grid grid-cols-4 gap-1">{(["food", "coffee", "play", "other"] as const).map(k => <button key={k} onClick={() => setKind(k)} className={`min-h-[32px] rounded text-[8px] font-bold ${kind === k ? "bg-ink text-bg" : "bg-card border border-line text-mute"}`}>{k === "food" ? "Ăn" : k === "coffee" ? "Cafe" : k === "play" ? "Chơi" : "Khác"}</button>)}</div>
         <input value={name} onChange={e => setName(e.target.value)} placeholder="Tên địa điểm" className={input} />
         <div className="grid grid-cols-2 gap-1.5"><input value={address} onChange={e => setAddress(e.target.value)} placeholder="Địa chỉ" className={input} /><MoneyInput value={price} onChange={setPrice} placeholder="Khoảng giá" /></div>
+        <div className="grid grid-cols-2 gap-1.5"><input type="tel" inputMode="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="SĐT quán" className={input} /><input value={link} onChange={e => setLink(e.target.value)} placeholder="Link Maps" className={input} /></div>
         <input value={best} onChange={e => setBest(e.target.value)} placeholder="Hợp đi với ai/dịp" className={input} />
         <input value={note} onChange={e => setNote(e.target.value)} placeholder="Món ngon/điểm hay" className={input} />
-        <input value={link} onChange={e => setLink(e.target.value)} placeholder="Link bản đồ" className={input} />
-        <div className="flex gap-1.5"><button onClick={() => { if (!name.trim()) return; S.addPlace({ name: name.trim(), kind, note: note || null, link: link || null, address: address || null, bestFor: best || null, priceRange: price || null, rating: null }); setName(""); setAddress(""); setNote(""); setBest(""); setPrice(""); setLink(""); setAdding(false); onChanged(); }} className="flex-1 min-h-[38px] bg-ink text-bg rounded text-[9px] font-bold">Lưu</button><button onClick={() => setAdding(false)} className="px-3 bg-card border border-line rounded text-[9px]">✕</button></div>
+        <div className="flex gap-1.5"><button onClick={() => { if (!name.trim()) return; S.addPlace({ name: name.trim(), kind, note: note || null, link: link || null, address: address || null, phone: phone || null, bestFor: best || null, priceRange: price || null, rating: null }); setName(""); setAddress(""); setNote(""); setBest(""); setPrice(""); setLink(""); setPhone(""); setAdding(false); onChanged(); }} className="flex-1 min-h-[38px] bg-ink text-bg rounded text-[9px] font-bold">Lưu</button><button onClick={() => setAdding(false)} className="px-3 bg-card border border-line rounded text-[9px]">✕</button></div>
       </div>}
       {places.map(p => <div key={p.id} className="bg-bg2 border border-line rounded-lg overflow-hidden">
         <button onClick={() => setExpandedPlace(expandedPlace === p.id ? null : p.id)} className="w-full px-2 py-1.5 flex items-center justify-between text-left">
@@ -390,7 +382,11 @@ export function OthersManager({ onChanged }: { onChanged: () => void }) {
           {p.priceRange && <div className="text-[9px] text-gold">Giá: {p.priceRange}</div>}
           {p.bestFor && <div className="text-[9px] text-blue">Hợp: {p.bestFor}</div>}
           {p.note && <div className="text-[9px]">{p.note}</div>}
-          <div className="flex gap-1 pt-1">{p.link && <button onClick={() => window.open(p.link || "", "_blank")} className="text-[8px] text-blue">Mở bản đồ</button>}<button onClick={() => { S.deletePlace(p.id); onChanged(); }} className="text-[8px] text-mute hover:text-red ml-auto">Xóa</button></div>
+          <div className="flex gap-1.5 pt-1">
+            <a href={S.mapsUrl(p)} target="_blank" rel="noopener noreferrer" className="px-2 py-1 bg-blue2 border border-blue/20 text-blue rounded text-[8px] font-bold">📍 Maps</a>
+            {p.phone && <a href={`tel:${p.phone}`} className="px-2 py-1 bg-green2 border border-green/20 text-green rounded text-[8px] font-bold">📞 {p.phone}</a>}
+            <button onClick={() => { S.deletePlace(p.id); onChanged(); }} className="text-[8px] text-mute hover:text-red ml-auto">Xóa</button>
+          </div>
         </div>}
       </div>)}
     </>}
@@ -417,7 +413,44 @@ export function OthersManager({ onChanged }: { onChanged: () => void }) {
   </div>;
 }
 
-// ═══ TOP 3 ═══
+// ═══ BUS ROUTES — xe bus + tính sớm/vừa/trễ với kế hoạch hôm nay ═══
+export function BusManager({ onChanged }: { onChanged: () => void }) {
+  const [busNumber, setBusNumber] = useState(""); const [from, setFrom] = useState(""); const [to, setTo] = useState(""); const [minutes, setMinutes] = useState(""); const [note, setNote] = useState("");
+  const routes = S.getBusRoutes();
+  const plansToday = S.getPlans(formatDate(new Date())).filter(p => !p.done && p.time);
+  const now = new Date(); const nowHM = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  const toMin = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+  return <div className="p-3 space-y-2">
+    <div className="text-[10px] font-bold">Xe bus cua ban</div>
+    <input value={busNumber} onChange={e => setBusNumber(e.target.value)} placeholder="So xe (VD: 152)" className={`${input} w-full`} />
+    {busNumber && <div className="space-y-1.5">
+      <div className="flex gap-1.5"><input value={from} onChange={e => setFrom(e.target.value)} placeholder="Tu" className={`${input} flex-1`} /><input value={to} onChange={e => setTo(e.target.value)} placeholder="Den" className={`${input} flex-1`} /></div>
+      <div className="flex gap-1.5"><input value={minutes} onChange={e => setMinutes(e.target.value)} inputMode="numeric" placeholder="Phut di" className={`${input} flex-1`} /><input value={note} onChange={e => setNote(e.target.value)} placeholder="Ghi chu (ben xe...)" className={`${input} flex-1`} /></div>
+    </div>}
+    <button onClick={() => { if (!busNumber.trim() || !minutes) return; S.addBusRoute(busNumber.trim(), parseInt(minutes) || 0, from.trim() || null, to.trim() || null, note.trim() || null); setBusNumber(""); setFrom(""); setTo(""); setMinutes(""); setNote(""); onChanged(); }} className="w-full min-h-[38px] bg-ink text-bg rounded-lg text-[10px] font-bold">+ Them so xe</button>
+    {routes.length === 0 && <div className="text-[9px] text-mute text-center py-2">Chua co so xe nao.</div>}
+    {routes.map(r => (
+      <div key={r.id} className="bg-bg2 border border-line rounded-lg p-2 space-y-1">
+        <div className="flex items-center gap-2">
+          <span className="text-[12px] font-black">Xe {r.busNumber}</span>
+          {r.from && r.to && <span className="text-[9px] text-mute">{r.from} → {r.to}</span>}
+          <span className="text-[9px] text-gold font-bold ml-auto tnum">{r.minutes} phut</span>
+          <button onClick={() => { S.deleteBusRoute(r.id); onChanged(); }} className="text-[9px] text-mute hover:text-red">✕</button>
+        </div>
+        {r.note && <div className="text-[8px] text-mute">{r.note}</div>}
+        {plansToday.length > 0 && <div className="text-[8px] font-bold text-mute">Neu di bay gio:</div>}
+        {plansToday.map(p => {
+          const arrive = now.getHours() * 60 + now.getMinutes() + r.minutes;
+          const planMin = toMin(p.time || "99:99"); const diff = planMin - arrive;
+          const label = diff > 10 ? { t: "SOM", c: "text-green" } : diff >= -5 ? { t: "VUA GIO", c: "text-gold" } : { t: `TRE ${-diff} PHUT`, c: "text-red" };
+          return <div key={p.id} className="flex justify-between items-center"><span className="text-[9px] text-ink">{p.title} · {p.time}</span><span className={`text-[8px] font-bold ${label.c}`}>{label.t}</span></div>;
+        })}
+      </div>
+    ))}
+  </div>;
+}
+
+// ═══ SHOPPING ═══
 export function ShoppingManager({ onChanged }: { onChanged: () => void }) {
   const [name, setName] = useState(""); const [note, setNote] = useState(""); const [amount, setAmount] = useState(""); const [recipient, setRecipient] = useState(""); const [shopRemind, setShopRemind] = useState(""); const [shopLink, setShopLink] = useState("");
   const items = S.getShoppingList();
