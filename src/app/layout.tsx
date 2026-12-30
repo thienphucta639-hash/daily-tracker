@@ -15,6 +15,7 @@ export const metadata: Metadata = {
   title: "Jay Tracker",
   description: "daily activity tracker by Jay",
   manifest: "/manifest.webmanifest",
+  icons: { icon: "/favicon.png", apple: "/apple-touch-icon.png" },
   appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Jay Tracker" },
 };
 
@@ -33,7 +34,21 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         {children}
         <Script id="sw-register" strategy="afterInteractive">
-          {`if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(function(){});}`}
+          {`
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('/sw.js').then(function(reg){
+    function warm(){
+      var urls=[];
+      document.querySelectorAll('script[src]').forEach(function(s){var u=new URL(s.src,location.href);if(u.origin===location.origin)urls.push(u.pathname)});
+      document.querySelectorAll('link[href]').forEach(function(l){var u=new URL(l.href,location.href);if(u.origin===location.origin||/gstatic|googleapis/.test(u.hostname))urls.push(u.href)});
+      if(navigator.serviceWorker.controller){navigator.serviceWorker.controller.postMessage({type:'WARM',urls:urls})}
+      else{caches.open('jay-tracker-v2').then(function(c){Promise.all(urls.slice(0,80).map(function(u){return c.add(u).catch(function(){})}))}).catch(function(){})}
+    }
+    window.addEventListener('load',function(){setTimeout(warm,300)});
+    if(document.readyState==='complete')setTimeout(warm,300);
+  }).catch(function(){});
+}
+`}
         </Script>
       </body>
     </html>

@@ -2693,6 +2693,9 @@ function BackupSection({ onChanged, onClose }: { onChanged: () => void; onClose:
   const daysSince = S.getLastBackupAt() ? Math.floor((Date.now() - S.getLastBackupAt()) / 86400000) : 99;
   const download = () => { S.setLastBackupAt(); S.exportAllWithImages().then(data => { S.saveSnapshot(); const b = new Blob([data], { type: "application/json" }); const a = document.createElement("a"); a.download = `backup-${formatDate(new Date())}.json`; a.href = URL.createObjectURL(b); a.click(); }); };
   return <div className="mt-2.5 pt-2.5 border-t border-line">
+    <div className="mb-1.5 rounded-md bg-bg2 border border-line px-2 py-1.5 text-[8px] text-mute leading-relaxed">
+      <b className="text-ink2">Dùng offline:</b> mở web online 1 lần → Safari/Chrome chọn <b>&quot;Thêm vào MH chính&quot;</b> → sau đó mở app từ icon, không mạng vẫn xài được.
+    </div>
     <div className="text-[9px] font-bold text-mute2 uppercase tracking-widest mb-1">Sao lưu</div>
     {daysSince > 6 && <div className="mb-1.5 rounded-md border border-gold/30 bg-gold2 px-2 py-1.5 text-[10px] text-gold font-medium">⚠ {daysSince > 90 ? "Chua bao gio" : `Da ${daysSince} ngay`} sao luu file. Xoa cache la mat het — tai file ngay hom nay!</div>}
     {snap && <div className="mb-1.5 rounded-md bg-bg2 border border-line px-2 py-1 text-[9px] text-mute">Snapshot tu dong: {fmtDateDisp(formatDate(new Date(snap.at)))}</div>}
