@@ -1,5 +1,5 @@
-const CACHE = "jay-tracker-v2";
-const SHELL = ["/", "/manifest.webmanifest", "/favicon.png", "/apple-touch-icon.png"];
+const CACHE = "jay-tracker-v3";
+const SHELL = ["/", "/manifest.webmanifest", "/app-icon-512.png", "/app-icon-180.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL).catch(() => {})));

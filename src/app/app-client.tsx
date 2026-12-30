@@ -2244,6 +2244,20 @@ function PetAssistant({ onMainReload, onOpenTimer, onOpenQuickNote }: { onMainRe
         if (diff <= -30 && !S.getSeenKey(`late_${p.id}_${keyBase}`)) out.push({ key: `late_${p.id}_${keyBase}`, msg: `"${p.title}" (luc ${p.time}) da TRE ${-diff} phut — lam gi do!`, sound: true, tab: "remind" });
       });
     }
+    // Auto-restore from snapshot if this device has no local data but snapshot has
+    {
+      const localData = S.getMeals().length + S.getActivities().length + S.getExpenses().length;
+      if (localData === 0) {
+        S.loadSnapshot().then((snap) => {
+          if (!snap || !snap.data) return;
+          try {
+            const j = JSON.parse(snap.data);
+            const cnt = (j.meals?.length || 0) + (j.activities?.length || 0) + (j.expenses?.length || 0);
+            if (cnt > 0 && S.importAll(snap.data)) { setTimeout(() => { petRefresh(); onMainReload?.(); }, 2500); }
+          } catch { /* ignore */ }
+        }).catch(() => {});
+      }
+    }
     // Empty-day check: nothing tracked today after 10:00
     if (new Date().getHours() >= 10) {
       const hasAny = S.getMeals(keyBase).length || S.getExpenses(keyBase).length || S.getActivities(keyBase).length;
@@ -2252,7 +2266,7 @@ function PetAssistant({ onMainReload, onOpenTimer, onOpenQuickNote }: { onMainRe
     // Backup safety nag (weekly, max 3/day reset by date key)
     {
       const days = S.getLastBackupAt() ? Math.floor((Date.now() - S.getLastBackupAt()) / 86400000) : 8;
-      if (days >= 7 && !S.getSeenKey(`bk_${keyBase}`)) out.push({ key: `bk_${keyBase}`, msg: `Da ${days} ngay khong tai file sao luu! Xoa cache la mat du lieu — vao Lich su tai ngay!`, sound: true, tab: "stats" });
+      if (days >= 3 && !S.getSeenKey(`bk_${keyBase}`)) out.push({ key: `bk_${keyBase}`, msg: `Da ${days} ngay khong tai file sao luu! Xoa cache la mat du lieu — vao Lich su tai ngay!`, sound: true, tab: "stats" });
     }
     // Upcoming plans tomorrow — evening reminder
     if (new Date().getHours() >= 20) {
@@ -2697,7 +2711,7 @@ function BackupSection({ onChanged, onClose }: { onChanged: () => void; onClose:
       <b className="text-ink2">Dùng offline:</b> mở web online 1 lần → Safari/Chrome chọn <b>&quot;Thêm vào MH chính&quot;</b> → sau đó mở app từ icon, không mạng vẫn xài được.
     </div>
     <div className="text-[9px] font-bold text-mute2 uppercase tracking-widest mb-1">Sao lưu</div>
-    {daysSince > 6 && <div className="mb-1.5 rounded-md border border-gold/30 bg-gold2 px-2 py-1.5 text-[10px] text-gold font-medium">⚠ {daysSince > 90 ? "Chua bao gio" : `Da ${daysSince} ngay`} sao luu file. Xoa cache la mat het — tai file ngay hom nay!</div>}
+    {daysSince > 2 && <div className="mb-1.5 rounded-md border border-gold/30 bg-gold2 px-2 py-1.5 text-[10px] text-gold font-medium">⚠ {daysSince > 90 ? "Chua bao gio" : `Da ${daysSince} ngay`} sao luu file. Xoa cache la mat het — tai file ngay hom nay!</div>}
     {snap && <div className="mb-1.5 rounded-md bg-bg2 border border-line px-2 py-1 text-[9px] text-mute">Snapshot tu dong: {fmtDateDisp(formatDate(new Date(snap.at)))}</div>}
     <div className="flex gap-1.5">
       <button onClick={download} className="flex-1 flex items-center justify-center gap-1 py-2 bg-ink text-bg rounded-lg text-[11px] font-bold transition-colors"><Ic d={P.dl} size={12} /> Xuat file</button>
